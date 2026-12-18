@@ -58,6 +58,11 @@
     iconSun: document.getElementById('icon-sun'),
     demoCtaRow: document.getElementById('demo-cta-row'),
     btnLoadDemo: document.getElementById('btn-load-demo'),
+    btnWatchVideo: document.getElementById('btn-watch-video'),
+    videoModal: document.getElementById('video-modal'),
+    videoModalBackdrop: document.getElementById('video-modal-backdrop'),
+    btnCloseVideo: document.getElementById('btn-close-video'),
+    explainerVideo: document.getElementById('explainer-video'),
 
     // Step 1
     cardStep1: document.getElementById('card-step-1'),
@@ -1628,8 +1633,26 @@
       if (state.filterStatuses.size > 0) renderExplorerContent();
     });
 
+    function openVideoModal() {
+      if (!els.videoModal || !els.explainerVideo) return;
+      els.videoModal.hidden = false;
+      els.explainerVideo.currentTime = 0;
+      els.explainerVideo.play().catch(() => {});
+    }
+
+    function closeVideoModal() {
+      if (!els.videoModal || !els.explainerVideo) return;
+      els.explainerVideo.pause();
+      els.videoModal.hidden = true;
+    }
+
+    if (els.btnWatchVideo) els.btnWatchVideo.addEventListener('click', openVideoModal);
+    if (els.btnCloseVideo) els.btnCloseVideo.addEventListener('click', closeVideoModal);
+    if (els.videoModalBackdrop) els.videoModalBackdrop.addEventListener('click', closeVideoModal);
+
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        closeVideoModal();
         els.exportDropdown.classList.remove('open');
         document.querySelectorAll('.info-tip.is-open').forEach((el) => el.classList.remove('is-open'));
       } else if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) && !els.resultsDashboard.hidden) {

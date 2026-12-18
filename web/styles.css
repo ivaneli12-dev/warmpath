@@ -1972,6 +1972,97 @@ code {
   .bar-row .stacked-bar { grid-column: 1 / -1; grid-row: 2; }
 }
 
+/* Explainer Video CTA & Modal */
+.hero-demo-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hero-demo-wrap[hidden] {
+  display: none !important;
+}
+
+.btn-video {
+  background: linear-gradient(135deg, #f26a55, #e57e57);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 4px 14px rgba(242, 106, 85, 0.28);
+}
+
+.btn-video:hover {
+  filter: brightness(1.06);
+  color: #ffffff;
+}
+
+.video-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.video-modal[hidden] {
+  display: none !important;
+}
+
+.video-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(7, 11, 22, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.video-modal-dialog {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 920px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.video-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.video-modal-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+}
+
+.video-modal-sub {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.video-frame {
+  background: #0b1120;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+}
+
+.video-frame video {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
 @media print {
   .navbar, .hero-block, .scan-progress-panel, .filter-bar, .tier-tabs, .segmented, .info-tip, .toast {
     display: none !important;

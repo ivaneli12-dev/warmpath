@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WarmHiring — Resume-to-Network Job Matcher</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=5" />
-  <link rel="stylesheet" href="/styles.css?v=5" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=6" />
+  <link rel="stylesheet" href="/styles.css?v=6" />
 </head>
 <body>
   <!-- Sticky Navigation -->
@@ -79,12 +79,18 @@
         <p class="hero-lead">
           Upload your PDF resume and LinkedIn <code>Connections.csv</code> to compare <strong>open roles meeting your criteria</strong> against <strong>jobs you qualify for based on your experience</strong>—with direct job links and warm outreach drafts to your 1st-degree contacts.
         </p>
-        <div class="hero-cta-row" id="demo-cta-row">
-          <button type="button" class="btn btn-outline btn-sm" id="btn-load-demo">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-            <span>No files handy? Try sample demo scan</span>
+        <div class="hero-cta-row">
+          <button type="button" class="btn btn-video btn-sm" id="btn-watch-video">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            <span>Watch 1-min explainer</span>
           </button>
-          <span class="hero-cta-note">Uses fictional sample data to preview live ATS scanning</span>
+          <span class="hero-demo-wrap" id="demo-cta-row">
+            <button type="button" class="btn btn-outline btn-sm" id="btn-load-demo">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <span>No files handy? Try sample demo scan</span>
+            </button>
+            <span class="hero-cta-note">Uses fictional sample data to preview live ATS scanning</span>
+          </span>
         </div>
       </div>
 
@@ -445,8 +451,30 @@
     </div>
   </main>
 
+  <!-- Explainer Video Modal -->
+  <div class="video-modal" id="video-modal" role="dialog" aria-modal="true" aria-labelledby="video-modal-title" hidden>
+    <div class="video-modal-backdrop" id="video-modal-backdrop"></div>
+    <div class="video-modal-dialog">
+      <div class="video-modal-head">
+        <div>
+          <h3 class="video-modal-title" id="video-modal-title">How WarmHiring works (60 seconds)</h3>
+          <p class="video-modal-sub">Stop applying into the void — start with the jobs where someone already knows your name.</p>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-video" aria-label="Close video">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="video-frame">
+        <video id="explainer-video" controls playsinline preload="metadata" poster="/warmhiring-demo-poster.jpg?v=6">
+          <source src="/warmhiring-demo.mp4?v=6" type="video/mp4" />
+          Your browser does not support embedded MP4 playback.
+        </video>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/app.js?v=5"></script>
+  <script src="/app.js?v=6"></script>
 </body>
 </html>

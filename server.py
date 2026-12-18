@@ -17,9 +17,9 @@ from typing import Any, Dict, List
 
 from aiohttp import web
 
-from core.ats_fetcher import create_http_session, fetch_company_jobs, has_known_ats
+from core.ats_fetcher import create_http_session, fetch_company_jobs, get_curated_company_packs, has_known_ats
 from core.demo_data import DEMO_LINKEDIN_CSV, DEMO_RESUME_TEXT
-from core.linkedin_parser import parse_linkedin_csv
+from core.linkedin_parser import parse_contacts_file, parse_linkedin_csv, parse_quick_add_lines
 from core.matcher import (
     generate_outreach_draft,
     matches_criteria,
@@ -62,6 +62,22 @@ async def handle_health(_request: web.Request) -> web.Response:
 
 async def handle_tracks(_request: web.Request) -> web.Response:
     return web.json_response({"tracks": TRACK_DEFINITIONS})
+
+
+async def handle_company_packs(_request: web.Request) -> web.Response:
+    return web.json_response({"packs": get_curated_company_packs()})
+
+
+async def handle_parse_quick_add(request: web.Request) -> web.Response:
+    try:
+        payload = await request.json()
+        raw_text = payload.get("text") or ""
+        parsed = parse_quick_add_lines(raw_text)
+        for comp in parsed["companies"]:
+            comp["knownAts"] = has_known_ats(comp["companyKey"])
+        return web.json_response(parsed)
+    except Exception as exc:
+        return web.json_response({"error": str(exc)}, status=400)
 
 
 async def handle_parse_resume(request: web.Request) -> web.Response:
@@ -133,7 +149,7 @@ async def handle_parse_linkedin(request: web.Request) -> web.Response:
     try:
         validate_csv_upload(filename, raw_bytes)
         raw_text = raw_bytes.decode("utf-8-sig", errors="replace")
-        parsed = parse_linkedin_csv(raw_text)
+        parsed = parse_contacts_file(filename, raw_text)
         # Annotate each company with known ATS badge so the company picker can highlight instant-scan targets
         for comp in parsed["companies"]:
             comp["knownAts"] = has_known_ats(comp["companyKey"])
@@ -286,7 +302,11 @@ async def handle_scan_stream(request: web.Request) -> web.StreamResponse:
                 if primary_contact:
                     job_record["outreach"] = generate_outreach_draft(primary_contact, profile, job_record)
                 else:
-                    job_record["outreach"] = {"directDraft": "", "warmIntroDraft": ""}
+                    job_record["outreach"] = generate_outreach_draft(
+                        {"firstName": "[Name]", "name": "[Name]", "contactType": "peer", "company": comp["companyName"]},
+                        profile,
+                        job_record,
+                    )
 
                 company_criteria_jobs.append(job_record)
 
@@ -454,9 +474,11 @@ def create_app() -> web.Application:
     app.router.add_get("/", handle_index)
     app.router.add_get("/api/health", handle_health)
     app.router.add_get("/api/tracks", handle_tracks)
+    app.router.add_get("/api/company-packs", handle_company_packs)
     app.router.add_get("/api/demo-inputs", handle_demo_inputs)
     app.router.add_post("/api/parse-resume", handle_parse_resume)
     app.router.add_post("/api/parse-linkedin", handle_parse_linkedin)
+    app.router.add_post("/api/parse-quick-add", handle_parse_quick_add)
     app.router.add_post("/api/scan", handle_scan_stream)
     app.router.add_static("/", WEB_DIR, show_index=False)
     return app

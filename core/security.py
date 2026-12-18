@@ -24,7 +24,7 @@ MAX_DOCX_XML_BYTES = 5 * 1024 * 1024     # 5 MB for word/document.xml
 MAX_DOCX_ENTRIES = 200
 
 ALLOWED_RESUME_EXTS = (".pdf", ".docx")
-ALLOWED_CSV_EXTS = (".csv", ".tsv")
+ALLOWED_CSV_EXTS = (".csv", ".tsv", ".vcf")
 
 # Dangerous PDF dictionary tokens indicating active code/auto-execution
 PDF_DANGEROUS_PATTERNS = [
@@ -153,7 +153,7 @@ def validate_csv_upload(filename: str, raw_bytes: bytes) -> None:
 
     ext = _clean_ext(filename)
     if ext not in ALLOWED_CSV_EXTS:
-        raise UploadSecurityError("Only CSV (.csv) LinkedIn Connections files are accepted.")
+        raise UploadSecurityError("Only CSV (.csv), TSV (.tsv), or Apple/Outlook vCard (.vcf) contact files are accepted.")
 
     for prefix in BINARY_MAGIC_PREFIXES + (b"%PDF-", b"PK\x03\x04"):
         if raw_bytes.startswith(prefix):

@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WarmHiring — Resume-to-Network Job Matcher</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=16" />
-  <link rel="stylesheet" href="/styles.css?v=16" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=17" />
+  <link rel="stylesheet" href="/styles.css?v=17" />
 </head>
 <body>
   <!-- Sticky Navigation -->
@@ -77,7 +77,7 @@
           </span>
         </div>
         <p class="hero-lead">
-          Upload your PDF resume and LinkedIn <code>Connections.csv</code> to compare <strong>open roles meeting your criteria</strong> against <strong>jobs you qualify for based on your experience</strong>—with direct job links and warm outreach drafts to your 1st-degree contacts.
+          Upload your resume — and either scan <strong>200+ live top employers instantly</strong> (with 1-click LinkedIn 1st-degree lookup on every job) or cross-reference your <strong>LinkedIn, Google, Outlook, or Apple Contacts</strong>.
         </p>
         <div class="hero-cta-row">
           <button type="button" class="btn btn-video btn-sm" id="btn-watch-video">
@@ -242,40 +242,86 @@
           </div>
         </div>
 
-        <!-- Step 2: LinkedIn CSV Upload & Company Picker -->
+        <!-- Step 2: 3-Mode Target Companies & Contacts Picker -->
         <div class="intake-card" id="card-step-2">
           <div class="intake-card-head">
             <div class="step-badge" id="step-2-badge">2</div>
             <div class="intake-head-copy">
               <div class="title-with-info">
-                <h2 class="intake-title">Upload LinkedIn Connections CSV</h2>
+                <h2 class="intake-title">Choose companies or upload contacts</h2>
                 <span class="info-tip">
-                  <button type="button" class="info-btn" aria-label="About LinkedIn CSV upload" aria-describedby="tip-step2">
+                  <button type="button" class="info-btn" aria-label="About Step 2 options" aria-describedby="tip-step2">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
                   </button>
                   <span class="info-popover" id="tip-step2" role="tooltip">
-                    <strong>How to export from LinkedIn:</strong> Go to <em>LinkedIn → Settings &amp; Privacy → Data Privacy → Get a copy of your data → Connections</em>. WarmHiring automatically strips LinkedIn's 3-line preamble, cleans encoding artifacts, groups all 1st-degree contacts by company, and tags Recruiters, Hiring Leaders, and Peer Referrers.
+                    <strong>3 easy ways to run WarmHiring:</strong><br>
+                    • <strong>Resume-Only (Fastest):</strong> No contacts file needed! Pick live industry packs and check your 1st-degree LinkedIn connections in 1 click on every matched job.<br>
+                    • <strong>Upload Contacts:</strong> Supports LinkedIn <em>Connections.csv</em>, Google Contacts CSV, Outlook CSV, or Apple/iPhone <em>.vcf</em> vCard (auto-detects companies from work emails too!).<br>
+                    • <strong>Quick-Add:</strong> Type or paste specific companies &amp; people you know.
                   </span>
                 </span>
               </div>
-              <p class="intake-sub">Official LinkedIn <code>Connections.csv</code> · Never stored, shared, or emailed</p>
+              <p class="intake-sub">Works with <strong>no CSV</strong>, or upload LinkedIn · Google · Outlook · Apple <code>.vcf</code></p>
             </div>
-            <span class="status-tag" id="csv-status-tag">Waiting</span>
+            <span class="status-tag" id="csv-status-tag">Choose mode</span>
           </div>
 
-          <div class="dropzone" id="csv-dropzone">
-            <input type="file" id="csv-file-input" accept=".csv,.tsv" hidden />
-            <div class="dropzone-icon" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            </div>
-            <p class="dropzone-main">Drop your <strong>LinkedIn Connections.csv</strong> here, or <button type="button" class="text-link" id="btn-browse-csv">browse files</button></p>
-            <p class="dropzone-alt">or <button type="button" class="text-link" id="btn-toggle-paste-csv">paste CSV / TSV rows</button></p>
+          <!-- 3-Mode Switcher -->
+          <div class="step2-tabs" id="step2-tabs" role="tablist" aria-label="Company selection mode">
+            <button type="button" class="step2-tab active" data-step2-tab="packs" role="tab" aria-selected="true">Resume-Only (Fastest)</button>
+            <button type="button" class="step2-tab" data-step2-tab="upload" role="tab" aria-selected="false">Upload Contacts</button>
+            <button type="button" class="step2-tab" data-step2-tab="quickadd" role="tab" aria-selected="false">Quick-Add Companies</button>
           </div>
 
-          <div class="paste-box" id="csv-paste-box" hidden>
-            <textarea id="csv-paste-input" class="textarea mono" rows="5" placeholder="First Name,Last Name,URL,Email Address,Company,Position&#10;Matt,Languis,https://www.linkedin.com/in/mattlanguis,,Rippling,GTM Recruiting"></textarea>
-            <div class="paste-actions">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-parse-pasted-csv">Parse connections</button>
+          <!-- Mode A: Resume-Only Live Industry Packs -->
+          <div class="step2-pane" id="pane-packs">
+            <p class="pack-intro">Pick one or more verified live industry packs — every matched job includes a <strong>1-click button to see your live 1st-degree LinkedIn connections</strong> at that company.</p>
+            <div class="pack-grid" id="pack-grid"></div>
+            <div class="pack-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-load-selected-packs" disabled>Load selected packs</button>
+              <button type="button" class="btn btn-outline btn-xs" id="btn-select-all-packs">Select all packs</button>
+            </div>
+          </div>
+
+          <!-- Mode B: Universal Contacts Upload (LinkedIn / Google / Outlook / Apple VCF) -->
+          <div class="step2-pane" id="pane-upload" hidden>
+            <div class="dropzone" id="csv-dropzone">
+              <input type="file" id="csv-file-input" accept=".csv,.tsv,.vcf" hidden />
+              <div class="dropzone-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              </div>
+              <p class="dropzone-main">Drop <strong>LinkedIn, Google, Outlook (.csv)</strong> or <strong>Apple (.vcf)</strong> here, or <button type="button" class="text-link" id="btn-browse-csv">browse files</button></p>
+              <p class="dropzone-alt">Never stored, shared, or emailed · or <button type="button" class="text-link" id="btn-toggle-paste-csv">paste CSV rows</button></p>
+            </div>
+
+            <div class="paste-box" id="csv-paste-box" hidden>
+              <textarea id="csv-paste-input" class="textarea mono" rows="4" placeholder="First Name,Last Name,URL,Email Address,Company,Position&#10;Matt,Languis,https://www.linkedin.com/in/mattlanguis,,Rippling,GTM Recruiting"></textarea>
+              <div class="paste-actions">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-parse-pasted-csv">Parse connections</button>
+              </div>
+            </div>
+
+            <!-- Stripped Post-Dec-21 LinkedIn CSV Quick-Tagger -->
+            <div class="stripped-panel" id="stripped-linkedin-panel" hidden>
+              <div class="stripped-head">
+                <strong>LinkedIn export didn't include Company/Title</strong>
+                <span>Tag the companies for the people you genuinely know below (or switch to <strong>Resume-Only</strong> or <strong>Google/Apple Contacts</strong>).</span>
+              </div>
+              <div class="stripped-list" id="stripped-contacts-list"></div>
+              <div class="stripped-actions">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-apply-tagged-contacts">Load tagged companies</button>
+                <button type="button" class="btn btn-outline btn-xs" id="btn-switch-to-packs">Use Resume-Only Mode instead</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode C: Quick-Add Target Companies & People I Know -->
+          <div class="step2-pane" id="pane-quickadd" hidden>
+            <p class="pack-intro">Type or paste companies where you know someone (one per line). Optionally add a contact name &amp; title:</p>
+            <textarea id="quickadd-input" class="textarea mono" rows="5" placeholder="CrowdStrike - Rick Delgado (Director)&#10;Cloudflare - Matt Languis (GTM Recruiting)&#10;Salesforce&#10;Zscaler"></textarea>
+            <div class="pack-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-load-quickadd">Load target companies</button>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-fill-quickadd-sample">Insert example</button>
             </div>
           </div>
 
@@ -288,7 +334,7 @@
             <div class="picker-toolbar">
               <input type="search" id="company-search-input" class="input input-sm" placeholder="Filter companies..." />
               <div class="picker-quick-btns">
-                <button type="button" class="btn btn-xs btn-outline" id="btn-select-all">All employers (Full CSV)</button>
+                <button type="button" class="btn btn-xs btn-outline" id="btn-select-all">All employers</button>
                 <button type="button" class="btn btn-xs btn-outline" id="btn-select-ats">Live ATS only</button>
                 <button type="button" class="btn btn-xs btn-outline" id="btn-select-top25">Top 40 (Fast)</button>
                 <button type="button" class="btn btn-xs btn-ghost" id="btn-select-none">None</button>
@@ -299,7 +345,7 @@
 
             <div class="picker-footer">
               <span class="picker-count" id="picker-selected-count">0 companies selected</span>
-              <button type="button" class="btn btn-xs btn-ghost" id="btn-replace-csv">Replace CSV</button>
+              <button type="button" class="btn btn-xs btn-ghost" id="btn-replace-csv">Change source / companies</button>
             </div>
           </div>
         </div>
@@ -609,8 +655,8 @@
         </button>
       </div>
       <div class="video-frame">
-        <video id="explainer-video" controls playsinline preload="metadata" poster="/warmhiring-demo-poster.jpg?v=7">
-          <source src="/warmhiring-demo.mp4?v=7" type="video/mp4" />
+        <video id="explainer-video" controls playsinline preload="metadata" poster="/warmhiring-demo-poster.jpg?v=18">
+          <source src="/warmhiring-demo.mp4?v=18" type="video/mp4" />
           Your browser does not support embedded MP4 playback.
         </video>
       </div>
@@ -619,6 +665,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/app.js?v=16"></script>
+  <script src="/app.js?v=17"></script>
 </body>
 </html>

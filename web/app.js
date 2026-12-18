@@ -24,6 +24,10 @@
 
   const state = {
     tracks: [],
+    companyPacks: [],
+    selectedPackIds: new Set(),
+    step2Tab: 'packs',
+    strippedContacts: [],
     profile: null,
     selectedTracks: new Set(),
     detectedSkillChips: [],
@@ -116,6 +120,13 @@
     cardStep2: document.getElementById('card-step-2'),
     step2Badge: document.getElementById('step-2-badge'),
     csvStatusTag: document.getElementById('csv-status-tag'),
+    step2Tabs: document.getElementById('step2-tabs'),
+    panePacks: document.getElementById('pane-packs'),
+    paneUpload: document.getElementById('pane-upload'),
+    paneQuickadd: document.getElementById('pane-quickadd'),
+    packGrid: document.getElementById('pack-grid'),
+    btnLoadSelectedPacks: document.getElementById('btn-load-selected-packs'),
+    btnSelectAllPacks: document.getElementById('btn-select-all-packs'),
     csvDropzone: document.getElementById('csv-dropzone'),
     csvFileInput: document.getElementById('csv-file-input'),
     btnBrowseCsv: document.getElementById('btn-browse-csv'),
@@ -123,6 +134,13 @@
     csvPasteBox: document.getElementById('csv-paste-box'),
     csvPasteInput: document.getElementById('csv-paste-input'),
     btnParsePastedCsv: document.getElementById('btn-parse-pasted-csv'),
+    strippedPanel: document.getElementById('stripped-linkedin-panel'),
+    strippedContactsList: document.getElementById('stripped-contacts-list'),
+    btnApplyTaggedContacts: document.getElementById('btn-apply-tagged-contacts'),
+    btnSwitchToPacks: document.getElementById('btn-switch-to-packs'),
+    quickaddInput: document.getElementById('quickadd-input'),
+    btnLoadQuickadd: document.getElementById('btn-load-quickadd'),
+    btnFillQuickaddSample: document.getElementById('btn-fill-quickadd-sample'),
     csvError: document.getElementById('csv-error'),
     networkPreview: document.getElementById('network-preview'),
     networkStatsBar: document.getElementById('network-stats-bar'),
@@ -373,10 +391,148 @@
     }
   }
 
-  // Step 2: LinkedIn CSV rendering & Company Picker
+  // Step 2: 3-Mode Selector, Industry Packs, Universal Contacts & Quick-Add
+  function setStep2Tab(tab) {
+    state.step2Tab = tab;
+    if (els.step2Tabs) {
+      els.step2Tabs.querySelectorAll('[data-step2-tab]').forEach((btn) => {
+        const active = btn.dataset.step2Tab === tab;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', String(active));
+      });
+    }
+    if (els.panePacks) els.panePacks.hidden = tab !== 'packs';
+    if (els.paneUpload) els.paneUpload.hidden = tab !== 'upload';
+    if (els.paneQuickadd) els.paneQuickadd.hidden = tab !== 'quickadd';
+    els.csvError.hidden = true;
+  }
+
+  function renderCompanyPacks() {
+    if (!els.packGrid) return;
+    if (!state.companyPacks.length) {
+      els.packGrid.innerHTML = '<p class="pack-intro">Loading verified live employer packs...</p>';
+      return;
+    }
+    els.packGrid.innerHTML = state.companyPacks.map((p) => {
+      const sel = state.selectedPackIds.has(p.id);
+      return `
+        <button type="button" class="pack-card${sel ? ' selected' : ''}" data-pack-id="${esc(p.id)}">
+          <div class="pack-card-top">
+            <span>${sel ? '✓ ' : ''}${esc(p.label)}</span>
+            <span class="pack-count">${p.count} live</span>
+          </div>
+          <span class="pack-desc">${esc(p.description)}</span>
+        </button>
+      `;
+    }).join('');
+
+    const totalPicked = new Set(
+      state.companyPacks
+        .filter((p) => state.selectedPackIds.has(p.id))
+        .flatMap((p) => p.companies.map((c) => c.companyKey))
+    ).size;
+    if (els.btnLoadSelectedPacks) {
+      els.btnLoadSelectedPacks.disabled = totalPicked === 0;
+      els.btnLoadSelectedPacks.textContent = totalPicked > 0
+        ? `Load ${totalPicked} live companies`
+        : 'Select at least 1 pack above';
+    }
+  }
+
+  function loadSelectedPacks() {
+    const byKey = new Map();
+    for (const p of state.companyPacks) {
+      if (!state.selectedPackIds.has(p.id)) continue;
+      for (const comp of p.companies || []) {
+        if (!byKey.has(comp.companyKey)) byKey.set(comp.companyKey, comp);
+      }
+    }
+    const companies = Array.from(byKey.values());
+    if (!companies.length) return;
+    applyNetworkData({
+      sourceFormat: 'industry_packs',
+      totalContacts: 0,
+      totalCompanies: companies.length,
+      employerCompanies: companies.length,
+      agencyCompanies: 0,
+      contactTypeCounts: {},
+      rebrandNotes: [],
+      contacts: [],
+      companies
+    });
+    showToast(`Loaded ${companies.length} verified live employers — ready to scan!`);
+  }
+
+  function renderStrippedContactsTagger(unmapped) {
+    state.strippedContacts = (unmapped || []).slice(0, 60);
+    if (!els.strippedPanel || !els.strippedContactsList) return;
+    els.csvDropzone.hidden = true;
+    els.csvPasteBox.hidden = true;
+    els.strippedPanel.hidden = false;
+    els.csvStatusTag.textContent = 'Tag companies';
+    els.strippedContactsList.innerHTML = state.strippedContacts.map((c, idx) => `
+      <div class="stripped-row">
+        <div class="stripped-name" title="${esc(c.name)}">${c.linkedinUrl ? `<a href="${esc(c.linkedinUrl)}" target="_blank" rel="noopener noreferrer">${esc(c.name)} ↗</a>` : esc(c.name)}</div>
+        <input type="text" class="input input-sm" data-stripped-company="${idx}" placeholder="Company (e.g. CrowdStrike)" />
+      </div>
+    `).join('');
+  }
+
+  async function applyTaggedContacts() {
+    if (!els.strippedContactsList) return;
+    const lines = [];
+    els.strippedContactsList.querySelectorAll('[data-stripped-company]').forEach((inp) => {
+      const comp = inp.value.trim();
+      const idx = Number(inp.dataset.strippedCompany);
+      const person = state.strippedContacts[idx];
+      if (comp && person) {
+        lines.push(`${comp} - ${person.name}`);
+      }
+    });
+    if (!lines.length) {
+      showToast('Type a company name next to at least one person you know (or use Resume-Only Mode)');
+      return;
+    }
+    try {
+      const data = await fetchJsonSafe('/api/parse-quick-add', () => ({
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: lines.join('\n') })
+      }));
+      els.strippedPanel.hidden = true;
+      applyNetworkData(data);
+      showToast(`Loaded ${data.employerCompanies} tagged ${data.employerCompanies === 1 ? 'company' : 'companies'}`);
+    } catch (err) {
+      els.csvError.textContent = err.message;
+      els.csvError.hidden = false;
+    }
+  }
+
+  async function loadQuickAddCompanies() {
+    const text = (els.quickaddInput?.value || '').trim();
+    if (!text) {
+      showToast('Enter at least one company name (one per line)');
+      return;
+    }
+    els.csvError.hidden = true;
+    els.csvStatusTag.textContent = 'Loading...';
+    try {
+      const data = await fetchJsonSafe('/api/parse-quick-add', () => ({
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      }));
+      applyNetworkData(data);
+      showToast(`Loaded ${data.employerCompanies} target ${data.employerCompanies === 1 ? 'company' : 'companies'}`);
+    } catch (err) {
+      els.csvStatusTag.textContent = 'Error';
+      els.csvError.textContent = err.message;
+      els.csvError.hidden = false;
+    }
+  }
+
   function applyNetworkData(network) {
     state.network = network;
-    // Smart default selection: select ALL employers if <= 100, else top 60 (1-click "All employers" scans 100% in auto-batches!)
     const employers = (network.companies || []).filter((c) => !c.isAgency);
     const liveAtsFirst = [...employers].sort((a, b) => {
       const aLive = a.knownAts ? 1 : 0;
@@ -388,23 +544,38 @@
     state.selectedCompanyKeys = new Set(liveAtsFirst.slice(0, defaultCap).map((c) => c.companyKey));
 
     els.csvError.hidden = true;
-    els.csvDropzone.hidden = true;
-    els.csvPasteBox.hidden = true;
+    if (els.step2Tabs) els.step2Tabs.hidden = true;
+    if (els.panePacks) els.panePacks.hidden = true;
+    if (els.paneUpload) els.paneUpload.hidden = true;
+    if (els.paneQuickadd) els.paneQuickadd.hidden = true;
+    if (els.strippedPanel) els.strippedPanel.hidden = true;
     els.networkPreview.hidden = false;
     els.cardStep2.classList.add('is-ready');
     els.step2Badge.textContent = '✓';
-    els.csvStatusTag.textContent = `${network.totalContacts} contacts`;
+    els.csvStatusTag.textContent = network.totalContacts > 0
+      ? `${network.totalContacts} contacts`
+      : `${network.employerCompanies} companies`;
     els.csvStatusTag.classList.add('ready');
 
     const tc = network.contactTypeCounts || {};
-    els.networkStatsBar.innerHTML = [
-      `<span class="net-stat"><strong>${network.totalContacts}</strong> contacts</span>`,
-      `<span class="net-stat"><strong>${network.employerCompanies}</strong> employers</span>`,
-      `<span class="net-stat"><strong>${tc.recruiter || 0}</strong> recruiters</span>`,
-      `<span class="net-stat"><strong>${tc.hiring_leader || 0}</strong> leaders</span>`,
-      `<span class="net-stat"><strong>${tc.peer || 0}</strong> peers</span>`,
-      `<span class="net-stat"><strong>${network.agencyCompanies}</strong> agencies</span>`
-    ].join('');
+    const sourceBadges = {
+      industry_packs: 'Resume-Only Packs',
+      google_csv: 'Google Contacts',
+      outlook_csv: 'Outlook Contacts',
+      apple_vcard: 'Apple vCard',
+      quick_add: 'Quick-Add List',
+      linkedin_csv: 'LinkedIn CSV'
+    };
+    const srcLabel = sourceBadges[network.sourceFormat] || '';
+    const stats = [];
+    if (srcLabel) stats.push(`<span class="net-stat"><strong>${esc(srcLabel)}</strong></span>`);
+    if (network.totalContacts > 0) stats.push(`<span class="net-stat"><strong>${network.totalContacts}</strong> contacts</span>`);
+    stats.push(`<span class="net-stat"><strong>${network.employerCompanies}</strong> employers</span>`);
+    if (tc.recruiter) stats.push(`<span class="net-stat"><strong>${tc.recruiter}</strong> recruiters</span>`);
+    if (tc.hiring_leader) stats.push(`<span class="net-stat"><strong>${tc.hiring_leader}</strong> leaders</span>`);
+    if (tc.peer) stats.push(`<span class="net-stat"><strong>${tc.peer}</strong> peers</span>`);
+    if (network.agencyCompanies) stats.push(`<span class="net-stat"><strong>${network.agencyCompanies}</strong> agencies</span>`);
+    els.networkStatsBar.innerHTML = stats.join('');
 
     renderCompanyPicker();
     updateRunButton();
@@ -436,7 +607,7 @@
             <input type="checkbox" data-company-check="${esc(c.companyKey)}" ${checked ? 'checked' : ''} ${c.isAgency ? 'disabled' : ''} />
             <div style="min-width:0;">
               <div class="picker-comp-name">${esc(c.companyName)}</div>
-              <div class="picker-comp-meta">${esc(contactParts.join(' · ') || `${c.totalContacts} contact`)}</div>
+              <div class="picker-comp-meta">${esc(contactParts.join(' · ') || (c.totalContacts ? `${c.totalContacts} contact` : '1-click LinkedIn lookup on results'))}</div>
             </div>
           </div>
           <div class="picker-badges">${badgeHtml}</div>
@@ -458,8 +629,13 @@
         fd.append('file', file);
         return { method: 'POST', body: fd };
       });
+      if (data.isStrippedLinkedIn) {
+        renderStrippedContactsTagger(data.unmappedContacts || []);
+        showToast('LinkedIn export had no Company column — tag people you know or use Resume-Only Mode!');
+        return;
+      }
       applyNetworkData(data);
-      showToast(`Parsed ${data.totalContacts} LinkedIn contacts across ${data.employerCompanies} employers`);
+      showToast(`Parsed ${data.totalContacts} contacts across ${data.employerCompanies} employers`);
     } catch (err) {
       els.csvStatusTag.textContent = 'Error';
       els.csvError.textContent = err.message;
@@ -473,13 +649,15 @@
     els.csvError.hidden = true;
     els.csvStatusTag.textContent = 'Parsing...';
     try {
-      const res = await fetch('/api/parse-linkedin', {
+      const data = await fetchJsonSafe('/api/parse-linkedin', () => ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not parse CSV/TSV');
+      }));
+      if (data.isStrippedLinkedIn) {
+        renderStrippedContactsTagger(data.unmappedContacts || []);
+        return;
+      }
       applyNetworkData(data);
       showToast(`Parsed ${data.totalContacts} contacts across ${data.employerCompanies} employers`);
     } catch (err) {
@@ -1375,6 +1553,28 @@
           `;
         }).join('');
 
+        const liFirstDegUrl = `https://www.linkedin.com/search/results/people/?network=%5B%22F%22%5D&keywords=${encodeURIComponent(j.companyName)}`;
+        const warmPathInnerHtml = sortedContacts.length > 0
+          ? `
+              <div class="warm-path-head">
+                <span class="warm-path-title">1st-Degree Warm Path (${sortedContacts.length})</span>
+                ${knownHere.length ? `<span class="known-pill-badge">★ ${knownHere.length} known</span>` : ''}
+              </div>
+              ${contactsHtml}
+              ${hiddenCount > 0 ? `<button type="button" class="show-more-contacts" data-expand-contacts="${esc(j.id)}">+ Show ${hiddenCount} more ${hiddenCount === 1 ? 'contact' : 'contacts'}</button>` : (showAllContacts && sortedContacts.length > 3 ? `<button type="button" class="show-more-contacts" data-expand-contacts="${esc(j.id)}">Show fewer</button>` : '')}
+              <a class="li-verify-link" href="${esc(liFirstDegUrl)}" target="_blank" rel="noopener noreferrer">Verify live 1st-degree on LinkedIn ↗</a>
+            `
+          : `
+              <div class="warm-path-head">
+                <span class="warm-path-title">Find 1st-Degree Connections</span>
+              </div>
+              <a class="li-lookup-btn" href="${esc(liFirstDegUrl)}" target="_blank" rel="noopener noreferrer">See my 1st-degree at ${esc(j.companyName)} ↗</a>
+              <div class="quick-personalize-row">
+                <input type="text" data-quick-name="${esc(j.id)}" placeholder="Found someone? Type first name" aria-label="Personalize outreach with contact first name" />
+                <button type="button" class="btn btn-xs btn-primary" data-apply-quick-name="${esc(j.id)}">Draft</button>
+              </div>
+            `;
+
         return `
           <article class="job-card" data-job-id="${esc(j.id)}">
             <div class="job-card-main">
@@ -1403,12 +1603,7 @@
               </div>
 
               <div class="warm-path-box${knownHere.length ? ' has-known' : ''}">
-                <div class="warm-path-head">
-                  <span class="warm-path-title">1st-Degree Warm Path (${sortedContacts.length})</span>
-                  ${knownHere.length ? `<span class="known-pill-badge">★ ${knownHere.length} known</span>` : ''}
-                </div>
-                ${contactsHtml}
-                ${hiddenCount > 0 ? `<button type="button" class="show-more-contacts" data-expand-contacts="${esc(j.id)}">+ Show ${hiddenCount} more ${hiddenCount === 1 ? 'contact' : 'contacts'}</button>` : (showAllContacts && sortedContacts.length > 3 ? `<button type="button" class="show-more-contacts" data-expand-contacts="${esc(j.id)}">Show fewer</button>` : '')}
+                ${warmPathInnerHtml}
                 <div class="warm-actions">
                   <select class="status-select" data-status-key="${esc(j.id)}" data-status="${esc(status)}" aria-label="Outreach status">
                     ${STATUS_OPTIONS.map((o) => `<option value="${o.id}"${o.id === status ? ' selected' : ''}>${o.label}</option>`).join('')}
@@ -1743,16 +1938,58 @@
     });
 
     // Step 2 events
+    if (els.step2Tabs) {
+      els.step2Tabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-step2-tab]');
+        if (btn) setStep2Tab(btn.dataset.step2Tab);
+      });
+    }
+    if (els.packGrid) {
+      els.packGrid.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-pack-id]');
+        if (!card) return;
+        const pid = card.dataset.packId;
+        if (state.selectedPackIds.has(pid)) state.selectedPackIds.delete(pid);
+        else state.selectedPackIds.add(pid);
+        renderCompanyPacks();
+      });
+    }
+    if (els.btnLoadSelectedPacks) els.btnLoadSelectedPacks.addEventListener('click', loadSelectedPacks);
+    if (els.btnSelectAllPacks) {
+      els.btnSelectAllPacks.addEventListener('click', () => {
+        state.selectedPackIds = new Set(state.companyPacks.map((p) => p.id));
+        renderCompanyPacks();
+      });
+    }
+    if (els.btnApplyTaggedContacts) els.btnApplyTaggedContacts.addEventListener('click', applyTaggedContacts);
+    if (els.btnSwitchToPacks) {
+      els.btnSwitchToPacks.addEventListener('click', () => {
+        if (els.strippedPanel) els.strippedPanel.hidden = true;
+        els.csvDropzone.hidden = false;
+        setStep2Tab('packs');
+      });
+    }
+    if (els.btnLoadQuickadd) els.btnLoadQuickadd.addEventListener('click', loadQuickAddCompanies);
+    if (els.btnFillQuickaddSample) {
+      els.btnFillQuickaddSample.addEventListener('click', () => {
+        if (els.quickaddInput) {
+          els.quickaddInput.value = 'CrowdStrike - Alex Rivera (Director)\nCloudflare\nSalesforce\nZscaler\nCisco';
+        }
+      });
+    }
     wireDropzone(els.csvDropzone, els.csvFileInput, uploadCsvFile);
     els.btnBrowseCsv.addEventListener('click', () => els.csvFileInput.click());
     els.btnTogglePasteCsv.addEventListener('click', () => { els.csvPasteBox.hidden = !els.csvPasteBox.hidden; });
     els.btnParsePastedCsv.addEventListener('click', parsePastedCsv);
     els.btnReplaceCsv.addEventListener('click', () => {
       els.networkPreview.hidden = true;
+      if (els.step2Tabs) els.step2Tabs.hidden = false;
+      if (els.strippedPanel) els.strippedPanel.hidden = true;
       els.csvDropzone.hidden = false;
+      setStep2Tab(state.step2Tab || 'packs');
       els.cardStep2.classList.remove('is-ready');
       els.step2Badge.textContent = '2';
-      els.csvStatusTag.textContent = 'Waiting';
+      els.csvStatusTag.textContent = 'Choose mode';
       els.csvStatusTag.classList.remove('ready');
       state.network = null;
       state.selectedCompanyKeys.clear();
@@ -1903,6 +2140,27 @@
         return;
       }
 
+      const quickBtn = e.target.closest('[data-apply-quick-name]');
+      if (quickBtn) {
+        const jid = quickBtn.dataset.applyQuickName;
+        const inp = exp.querySelector(`[data-quick-name="${CSS.escape(jid)}"]`);
+        const firstName = (inp?.value || '').trim().split(/\s+/)[0];
+        if (!firstName) {
+          showToast('Type your contact\'s first name to personalize the intro draft');
+          return;
+        }
+        const jobObj = (state.scanResult?.jobs || []).find((x) => x.id === jid);
+        if (jobObj) {
+          const d1 = getDraft(jid, 'directDraft', jobObj.outreach?.directDraft).replace(/\[Name\]/g, firstName);
+          const d2 = getDraft(jid, 'warmIntroDraft', jobObj.outreach?.warmIntroDraft).replace(/\[Name\]/g, firstName);
+          saveEdit(jid, { directDraft: d1, warmIntroDraft: d2 });
+          state.openDrawers.add(jid);
+          renderExplorerContent();
+          showToast(`Personalized warm intro draft for ${firstName}`);
+        }
+        return;
+      }
+
       const toggleBtn = e.target.closest('[data-toggle-drawer]');
       if (toggleBtn) {
         const id = toggleBtn.dataset.toggleDrawer;
@@ -2042,11 +2300,18 @@
     bindEvents();
     renderResumeBanner();
     try {
-      const res = await fetch('/api/tracks');
-      const data = await res.json();
-      state.tracks = data.tracks || [];
+      const [tracksRes, packsRes] = await Promise.all([
+        fetch('/api/tracks'),
+        fetch('/api/company-packs')
+      ]);
+      const tracksData = await tracksRes.json();
+      const packsData = await packsRes.json();
+      state.tracks = tracksData.tracks || [];
+      state.companyPacks = packsData.packs || [];
+      renderCompanyPacks();
     } catch {
       state.tracks = [];
+      state.companyPacks = [];
     }
   }
 

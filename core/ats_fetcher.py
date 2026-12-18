@@ -862,6 +862,149 @@ def has_known_ats(company_key: str) -> Optional[str]:
     return entry[0] if entry else None
 
 
+# Curated live industry packs for zero-CSV Resume-Only Mode (every company is a verified live ATS board!)
+COMPANY_PACK_SPECS: List[Dict[str, Any]] = [
+    {
+        "id": "cybersecurity",
+        "label": "Cybersecurity, MSSP & Cloud Security",
+        "description": "CrowdStrike, Cloudflare, Zscaler, SentinelOne, Wiz, Snyk, Okta, Huntress & more",
+        "companies": [
+            ("CrowdStrike", "crowdstrike"), ("Cloudflare", "cloudflare"), ("Zscaler", "zscaler"),
+            ("SentinelOne", "sentinelone"), ("Wiz", "wiz"), ("Snyk", "snyk"), ("Okta", "okta"),
+            ("Huntress", "huntress"), ("Expel", "expel"), ("Arctic Wolf", "arctic wolf"),
+            ("Abnormal Security", "abnormal security"), ("Rapid7", "rapid7"), ("Rubrik", "rubrik"),
+            ("Netskope", "netskope"), ("Proofpoint", "proofpoint"), ("Tanium", "tanium"),
+            ("Vanta", "vanta"), ("Drata", "drata"), ("eSentire", "esentire"), ("Cyera", "cyera"),
+            ("Chainguard", "chainguard"), ("Island", "island"), ("Sublime Security", "sublime security"),
+            ("Orca Security", "orca security"), ("Torq", "torq"), ("Pentera", "pentera"),
+            ("Sophos", "sophos"), ("ConnectWise", "connectwise"), ("Kaseya", "kaseya"),
+            ("JumpCloud", "jumpcloud"), ("Tailscale", "tailscale"), ("Cribl", "cribl"),
+        ],
+    },
+    {
+        "id": "enterprise-saas",
+        "label": "Enterprise SaaS, Data & AI",
+        "description": "Salesforce, ServiceNow, Datadog, Snowflake, Databricks, HubSpot, Rippling, Anthropic & more",
+        "companies": [
+            ("Salesforce", "salesforce"), ("ServiceNow", "servicenow"), ("Datadog", "datadog"),
+            ("Snowflake", "snowflake"), ("Databricks", "databricks"), ("HubSpot", "hubspot"),
+            ("Rippling", "rippling"), ("Anthropic", "anthropic"), ("OpenAI", "openai"),
+            ("Perplexity", "perplexity"), ("Cursor", "cursor"), ("Scale AI", "scale ai"),
+            ("Notion", "notion"), ("Figma", "figma"), ("Atlassian", "atlassian"), ("GitLab", "gitlab"),
+            ("MongoDB", "mongodb"), ("Elastic", "elastic"), ("Twilio", "twilio"), ("Asana", "asana"),
+            ("Airtable", "airtable"), ("Gong", "gong"), ("Klaviyo", "klaviyo"), ("Braze", "braze"),
+            ("Amplitude", "amplitude"), ("Vercel", "vercel"), ("Linear", "linear"), ("Retool", "retool"),
+            ("Adobe", "adobe"), ("Workday", "workday"), ("DocuSign", "docusign"), ("Intuit", "intuit"),
+            ("Red Hat", "red hat"), ("Gartner", "gartner"), ("PagerDuty", "pagerduty"),
+            ("New Relic", "new relic"), ("Smartsheet", "smartsheet"), ("Freshworks", "freshworks"),
+            ("Deel", "deel"), ("Clay", "clay"), ("Supabase", "supabase"), ("PostHog", "posthog"),
+            ("Intercom", "intercom"), ("Zapier", "zapier"), ("Webflow", "webflow"), ("Grammarly", "grammarly"),
+            ("Gusto", "gusto"), ("Lattice", "lattice"), ("Coder", "coder"), ("Checkr", "checkr"),
+        ],
+    },
+    {
+        "id": "telecom-channel",
+        "label": "Telecom, UCaaS, Networking & Channel",
+        "description": "Cisco, Genesys, RingCentral, Five9, Dialpad, Nextiva, Zoom, AppDirect, Pax8, Telarus & more",
+        "companies": [
+            ("Cisco", "cisco"), ("Genesys", "genesys"), ("RingCentral", "ringcentral"),
+            ("Five9", "five9"), ("Dialpad", "dialpad"), ("Nextiva", "nextiva"), ("Zoom", "zoom"),
+            ("Bandwidth", "bandwidth"), ("Telnyx", "telnyx"), ("Aircall", "aircall"),
+            ("AppDirect", "appdirect"), ("Pax8", "pax8"), ("Telarus", "telarus"),
+            ("Cato Networks", "cato networks"), ("Aryaka", "aryaka"), ("Auvik", "auvik"),
+            ("NinjaOne", "ninjaone"), ("N-able", "n-able"), ("Comcast", "comcast"),
+            ("Equinix", "equinix"), ("Akamai", "akamai"), ("Pure Storage", "pure storage"),
+            ("HPE", "hpe"), ("HP", "hp"), ("Broadcom", "broadcom"), ("Intel", "intel"),
+            ("NVIDIA", "nvidia"), ("Western Digital", "western digital"),
+        ],
+    },
+    {
+        "id": "finance-fintech",
+        "label": "Finance, Banking & Fintech",
+        "description": "Capital One, Wells Fargo, Citi, BlackRock, Mastercard, Visa, Stripe, Plaid, Ramp & more",
+        "companies": [
+            ("Stripe", "stripe"), ("Capital One", "capital one"), ("Wells Fargo", "wells fargo"),
+            ("Citi", "citi"), ("BlackRock", "blackrock"), ("PNC", "pnc"), ("State Street", "state street"),
+            ("US Bank", "us bank"), ("Truist", "truist"), ("Mastercard", "mastercard"), ("Visa", "visa"),
+            ("PayPal", "paypal"), ("Plaid", "plaid"), ("Ramp", "ramp"), ("Brex", "brex"),
+            ("Coinbase", "coinbase"), ("Robinhood", "robinhood"), ("Chime", "chime"), ("SoFi", "sofi"),
+            ("Affirm", "affirm"), ("Mercury", "mercury"), ("Adyen", "adyen"), ("Wise", "wise"),
+            ("Carta", "carta"), ("Ripple", "ripple"), ("Travelers", "travelers"), ("Allstate", "allstate"),
+            ("Experian", "experian"),
+        ],
+    },
+    {
+        "id": "healthcare-biotech",
+        "label": "Healthcare, Pharma & Biotech",
+        "description": "Pfizer, Merck, Moderna, Medtronic, Cigna, Veeva, Oscar Health, Zocdoc & more",
+        "companies": [
+            ("Pfizer", "pfizer"), ("Merck", "merck"), ("Moderna", "moderna"), ("Medtronic", "medtronic"),
+            ("Cigna", "cigna"), ("Veeva", "veeva"), ("Oscar Health", "oscar health"),
+            ("Zocdoc", "zocdoc"), ("Recursion", "recursion"), ("Ginkgo Bioworks", "ginkgo bioworks"),
+        ],
+    },
+    {
+        "id": "consumer-media",
+        "label": "Retail, Consumer & Media",
+        "description": "Walmart, Target, Nike, Airbnb, Instacart, Toast, Reddit, NBCUniversal, NYT & more",
+        "companies": [
+            ("Walmart", "walmart"), ("Target", "target"), ("Nike", "nike"), ("Unilever", "unilever"),
+            ("Airbnb", "airbnb"), ("Instacart", "instacart"), ("Lyft", "lyft"), ("Carvana", "carvana"),
+            ("Toast", "toast"), ("Reddit", "reddit"), ("Pinterest", "pinterest"), ("Discord", "discord"),
+            ("Dropbox", "dropbox"), ("Squarespace", "squarespace"), ("Duolingo", "duolingo"),
+            ("Coursera", "coursera"), ("Peloton", "peloton"), ("Equinox", "equinox"),
+            ("NBCUniversal", "nbcuniversal"), ("New York Times", "new york times"), ("Roku", "roku"),
+            ("Twitch", "twitch"), ("Spotify", "spotify"), ("Netflix", "netflix"),
+            ("Riot Games", "riot games"), ("Epic Games", "epic games"), ("Roblox", "roblox"),
+        ],
+    },
+    {
+        "id": "aero-hardware",
+        "label": "Aerospace, Robotics & Hardware",
+        "description": "SpaceX, Anduril, Boeing, RTX, GM, 3M, Waymo, Lucid, Samsara, Verkada & more",
+        "companies": [
+            ("SpaceX", "spacex"), ("Anduril", "anduril"), ("Boeing", "boeing"), ("RTX", "rtx"),
+            ("General Motors", "general motors"), ("3M", "3m"), ("Lucid Motors", "lucid motors"),
+            ("Waymo", "waymo"), ("Zoox", "zoox"), ("Serve Robotics", "serve robotics"),
+            ("Samsara", "samsara"), ("Verkada", "verkada"), ("Analog Devices", "analog devices"),
+            ("Autodesk", "autodesk"), ("Bosch", "bosch"), ("Flexport", "flexport"),
+            ("Palantir", "palantir"),
+        ],
+    },
+]
+
+
+def get_curated_company_packs() -> List[Dict[str, Any]]:
+    packs: List[Dict[str, Any]] = []
+    for spec in COMPANY_PACK_SPECS:
+        items = []
+        for display_name, key in spec["companies"]:
+            ats = has_known_ats(key)
+            if not ats:
+                continue
+            items.append({
+                "companyKey": key,
+                "companyName": display_name,
+                "knownAts": ats,
+                "isAgency": False,
+                "contacts": [],
+                "recruiterCount": 0,
+                "leaderCount": 0,
+                "peerCount": 0,
+                "totalContacts": 0,
+                "warmScore": 1,
+                "rebrandNote": "",
+            })
+        packs.append({
+            "id": spec["id"],
+            "label": spec["label"],
+            "description": spec["description"],
+            "count": len(items),
+            "companies": items,
+        })
+    return packs
+
+
 async def fetch_company_jobs(
     session: aiohttp.ClientSession,
     cache: LocalSQLiteCache,

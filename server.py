@@ -268,7 +268,7 @@ async def handle_scan_stream(request: web.Request) -> web.StreamResponse:
                 if not is_match:
                     continue
 
-                fit = score_job_fit(raw_job, track, loc_bucket, profile)
+                fit = score_job_fit(raw_job, track, loc_bucket, profile, company_name=comp["companyName"])
                 # Sort company's contacts so Recruiters & Hiring Leaders surface first
                 contacts = sorted(
                     comp.get("contacts") or [],

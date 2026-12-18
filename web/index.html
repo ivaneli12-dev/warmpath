@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WarmHiring — Resume-to-Network Job Matcher</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=12" />
-  <link rel="stylesheet" href="/styles.css?v=12" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=13" />
+  <link rel="stylesheet" href="/styles.css?v=13" />
 </head>
 <body>
   <!-- Sticky Navigation -->
@@ -91,6 +91,19 @@
             </button>
             <span class="hero-cta-note">Uses fictional sample data to preview live ATS scanning</span>
           </span>
+        </div>
+      </div>
+
+      <!-- Browser-Only Scan Resume Banner -->
+      <div class="resume-banner" id="resume-banner" role="region" aria-label="Resume previous scan" hidden>
+        <div class="resume-banner-copy">
+          <strong id="resume-banner-title">Resume your previous scan where you left off</strong>
+          <span id="resume-banner-sub">Saved strictly in your browser — never on our server.</span>
+        </div>
+        <div class="resume-banner-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-resume-scan">Resume scan</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-view-saved-results">View results so far</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-saved-scan">Clear my data</button>
         </div>
       </div>
 
@@ -549,7 +562,7 @@
           <h4>4. What <em>is</em> stored temporarily?</h4>
           <p>Two strictly non-personal things:<br>
             • <strong>Public company job boards (12 hours):</strong> Public job listings (like CrowdStrike's or Salesforce's public careers board) are cached on the server for 12 hours so scans run fast—never your name, resume, or contacts.<br>
-            • <strong>Your checkboxes &amp; notes (your browser only):</strong> Your <em>"Know personally"</em> checkboxes and outreach statuses are saved only inside your own browser (<code>localStorage</code>) on your device—never sent to our server.
+            • <strong>Your checkboxes, notes &amp; scan resume progress (your browser only):</strong> Your <em>"Know personally"</em> checkboxes, outreach statuses, and completed scan waves are saved only inside your own browser (<code>localStorage</code>) on your device—never sent to or stored on our server.
           </p>
         </div>
         <div class="privacy-qa">
@@ -588,6 +601,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/app.js?v=12"></script>
+  <script src="/app.js?v=13"></script>
 </body>
 </html>

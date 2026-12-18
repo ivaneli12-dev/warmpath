@@ -4,6 +4,7 @@
   const STORAGE_THEME = 'warmpath.v1.theme';
   const STORAGE_EDITS = 'warmpath.v1.outreachEdits';
   const STORAGE_KNOWN = 'warmpath.v1.knownContacts';
+  const STORAGE_SAVED_SCAN = 'warmpath.v1.savedScan';
 
   const CTYPE_LABELS = {
     recruiter: 'Recruiter',
@@ -74,6 +75,12 @@
     privacyVideo: document.getElementById('privacy-video'),
     btnClearLocalModal: document.getElementById('btn-clear-local-modal'),
     btnClearLocalFooter: document.getElementById('btn-clear-local-footer'),
+    resumeBanner: document.getElementById('resume-banner'),
+    resumeBannerTitle: document.getElementById('resume-banner-title'),
+    resumeBannerSub: document.getElementById('resume-banner-sub'),
+    btnResumeScan: document.getElementById('btn-resume-scan'),
+    btnViewSavedResults: document.getElementById('btn-view-saved-results'),
+    btnClearSavedScan: document.getElementById('btn-clear-saved-scan'),
 
     // Step 1
     cardStep1: document.getElementById('card-step-1'),
@@ -486,6 +493,101 @@
   // Step 3: Auto-Batched Full-CSV SSE Scan Runner (no 60-company ceiling!)
   let scanAbortController = null;
   let scanStoppedEarly = false;
+  let isScanning = false;
+
+  window.addEventListener('beforeunload', (e) => {
+    if (!isScanning) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+
+  function slimBatchForStorage(batch) {
+    return {
+      ...batch,
+      jobs: (batch.jobs || []).map((j) => ({
+        ...j,
+        description: (j.description || '').slice(0, 260)
+      }))
+    };
+  }
+
+  function saveScanCheckpoint(checkpoint) {
+    try {
+      const compact = {
+        ...checkpoint,
+        profile: checkpoint.profile ? { ...checkpoint.profile, rawText: '' } : null,
+        completedBatches: (checkpoint.completedBatches || []).map(slimBatchForStorage),
+        savedAt: Date.now()
+      };
+      localStorage.setItem(STORAGE_SAVED_SCAN, JSON.stringify(compact));
+    } catch {
+      // Ignore quota errors gracefully if localStorage is full
+    }
+  }
+
+  function loadSavedScan() {
+    try {
+      const raw = localStorage.getItem(STORAGE_SAVED_SCAN);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.completedBatches) || !parsed.completedBatches.length) return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  function clearSavedScan() {
+    localStorage.removeItem(STORAGE_SAVED_SCAN);
+    if (els.resumeBanner) els.resumeBanner.hidden = true;
+  }
+
+  function renderResumeBanner() {
+    if (!els.resumeBanner) return;
+    const saved = loadSavedScan();
+    if (!saved) {
+      els.resumeBanner.hidden = true;
+      return;
+    }
+    const done = saved.finishedOverall || 0;
+    const total = saved.totalEmployers || done;
+    const remaining = (saved.remainingEmployers || []).length;
+    const merged = mergeBatchResults(saved.completedBatches);
+    const who = saved.profile?.candidateName && saved.profile.candidateName !== 'Candidate' ? ` for ${saved.profile.candidateName}` : '';
+
+    if (remaining > 0) {
+      els.resumeBannerTitle.textContent = `Unfinished scan saved in your browser${who} (${done} of ${total} companies checked)`;
+      els.resumeBannerSub.textContent = `${merged.funnel.qualifiedRoles} qualified roles found so far · Saved strictly on your device (never on our server).`;
+      els.btnResumeScan.textContent = `Resume remaining (${remaining} ${remaining === 1 ? 'company' : 'companies'})`;
+      els.btnResumeScan.hidden = false;
+      els.btnViewSavedResults.textContent = 'View results so far';
+    } else {
+      els.resumeBannerTitle.textContent = `Previous scan saved in your browser${who} (${total} companies · ${merged.funnel.qualifiedRoles} qualified roles)`;
+      els.resumeBannerSub.textContent = 'Saved strictly on your device so you can jump right back into your results.';
+      els.btnResumeScan.hidden = true;
+      els.btnViewSavedResults.textContent = 'Open previous results';
+    }
+    els.resumeBanner.hidden = false;
+  }
+
+  function openSavedResultsDashboard(saved) {
+    if (!saved || !saved.completedBatches?.length) return;
+    if (saved.profile) state.profile = saved.profile;
+    const merged = mergeBatchResults(saved.completedBatches);
+    state.scanResult = merged;
+    resetExplorerFilters();
+    if (saved.criteria?.precisionMode === 'strict' && merged.funnel.strongFitRoles > 0) {
+      state.fitTab = 'strong';
+    }
+    els.setupWorkspace.hidden = true;
+    els.scanProgressPanel.hidden = true;
+    els.resultsDashboard.hidden = false;
+    els.btnToggleSetup.hidden = false;
+    els.exportDropdown.hidden = false;
+    els.navOutreachBadge.hidden = false;
+    renderDashboard();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 
   function mergeBatchResults(batches) {
     const jobsMap = new Map();
@@ -557,27 +659,74 @@
     };
   }
 
-  async function runLiveScan() {
-    if (!state.profile || !state.network) return;
-    const employers = (state.network.companies || []).filter(
-      (c) => !c.isAgency && state.selectedCompanyKeys.has(c.companyKey)
-    );
-    const agencies = (state.network.companies || []).filter((c) => c.isAgency);
-    if (!employers.length) return;
+  async function runLiveScan(resumeData = null) {
+    let profile;
+    let employers;
+    let agencies;
+    let criteria;
+    let forceRefresh;
+    let totalEmployers;
+    let completedBatches;
+    let finishedOverall;
+    let baseOpenRoles;
+    let baseCriteriaRoles;
+    let baseStrongRoles;
+    let baseStretchRoles;
 
-    employers.sort((a, b) => (b.knownAts ? 1 : 0) - (a.knownAts ? 1 : 0) || b.warmScore - a.warmScore);
+    if (resumeData && resumeData.profile && (resumeData.remainingEmployers || []).length) {
+      profile = resumeData.profile;
+      state.profile = profile;
+      employers = resumeData.remainingEmployers;
+      agencies = [];
+      criteria = resumeData.criteria || {};
+      forceRefresh = false;
+      totalEmployers = resumeData.totalEmployers || (employers.length + (resumeData.finishedOverall || 0));
+      completedBatches = [...(resumeData.completedBatches || [])];
+      finishedOverall = resumeData.finishedOverall || 0;
+      const prevMerged = mergeBatchResults(completedBatches);
+      baseOpenRoles = prevMerged.funnel.totalOpenRolesChecked || 0;
+      baseCriteriaRoles = prevMerged.funnel.criteriaMatchedRoles || 0;
+      baseStrongRoles = prevMerged.funnel.strongFitRoles || 0;
+      baseStretchRoles = prevMerged.funnel.stretchFitRoles || 0;
+    } else {
+      if (!state.profile || !state.network) return;
+      profile = state.profile;
+      employers = (state.network.companies || []).filter(
+        (c) => !c.isAgency && state.selectedCompanyKeys.has(c.companyKey)
+      );
+      agencies = (state.network.companies || []).filter((c) => c.isAgency);
+      if (!employers.length) return;
 
-    const rawCity = els.criteriaLocations.value.trim();
-    const locations = rawCity ? [rawCity] : [];
-    const workModes = [];
-    if (!els.modeRemote || els.modeRemote.checked) workModes.push('remote');
-    if (!els.modeHybrid || els.modeHybrid.checked) workModes.push('hybrid');
-    if (els.modeOnsite && els.modeOnsite.checked) workModes.push('onsite');
-    if (!workModes.length) {
-      showToast('Select at least one work style (Remote, Hybrid, or On-site)');
-      return;
+      employers.sort((a, b) => (b.knownAts ? 1 : 0) - (a.knownAts ? 1 : 0) || b.warmScore - a.warmScore);
+
+      const rawCity = els.criteriaLocations.value.trim();
+      const locations = rawCity ? [rawCity] : [];
+      const workModes = [];
+      if (!els.modeRemote || els.modeRemote.checked) workModes.push('remote');
+      if (!els.modeHybrid || els.modeHybrid.checked) workModes.push('hybrid');
+      if (els.modeOnsite && els.modeOnsite.checked) workModes.push('onsite');
+      if (!workModes.length) {
+        showToast('Select at least one work style (Remote, Hybrid, or On-site)');
+        return;
+      }
+      const customKeywords = els.criteriaKeywords.value.split(',').map((s) => s.trim()).filter(Boolean);
+      criteria = {
+        tracks: Array.from(state.selectedTracks),
+        locations,
+        workModes,
+        includeInternational: els.criteriaIntl.checked,
+        precisionMode: els.criteriaStrict && els.criteriaStrict.checked ? 'strict' : 'broad',
+        customKeywords
+      };
+      forceRefresh = els.forceRefreshAts.checked;
+      totalEmployers = employers.length;
+      completedBatches = [];
+      finishedOverall = 0;
+      baseOpenRoles = 0;
+      baseCriteriaRoles = 0;
+      baseStrongRoles = 0;
+      baseStretchRoles = 0;
     }
-    const customKeywords = els.criteriaKeywords.value.split(',').map((s) => s.trim()).filter(Boolean);
 
     const BATCH_SIZE = 35;
     const chunks = [];
@@ -585,48 +734,38 @@
       chunks.push(employers.slice(i, i + BATCH_SIZE));
     }
 
-    const totalEmployers = employers.length;
-    const completedBatches = [];
-    let finishedOverall = 0;
-    let baseOpenRoles = 0;
-    let baseCriteriaRoles = 0;
-    let baseStrongRoles = 0;
-    let baseStretchRoles = 0;
     scanStoppedEarly = false;
+    isScanning = true;
 
+    const initPct = Math.max(4, Math.round((finishedOverall / Math.max(1, totalEmployers)) * 100));
     els.setupWorkspace.hidden = true;
     els.resultsDashboard.hidden = true;
     els.scanProgressPanel.hidden = false;
-    els.scanPct.textContent = '0%';
-    els.scanProgressFill.style.width = '4%';
-    els.liveOpenRoles.textContent = '0';
-    els.liveCriteriaRoles.textContent = '0';
-    els.liveStrongRoles.textContent = '0';
-    els.liveStretchRoles.textContent = '0';
+    els.scanPct.textContent = `${initPct}%`;
+    els.scanProgressFill.style.width = `${initPct}%`;
+    els.liveOpenRoles.textContent = baseOpenRoles.toLocaleString();
+    els.liveCriteriaRoles.textContent = baseCriteriaRoles;
+    els.liveStrongRoles.textContent = baseStrongRoles;
+    els.liveStretchRoles.textContent = baseStretchRoles;
     els.scanFeed.innerHTML = '';
-    els.scanStatusTitle.textContent = `Scanning ${totalEmployers} companies across 10 live ATS engines...`;
+    els.scanStatusTitle.textContent = resumeData
+      ? `Resuming scan (${finishedOverall} of ${totalEmployers} already saved)...`
+      : `Scanning ${totalEmployers} companies across 10 live ATS engines...`;
     els.scanStatusSub.textContent = chunks.length > 1
-      ? `Auto-batched into ${chunks.length} waves so full CSVs scan smoothly`
+      ? `Auto-batched into ${chunks.length} waves · Progress auto-saved locally after each wave`
       : 'Querying live job boards across your 1st-degree network';
 
     try {
       for (let bIdx = 0; bIdx < chunks.length; bIdx++) {
         if (scanStoppedEarly) break;
         const chunk = chunks[bIdx];
-        const batchCompanies = bIdx === 0 ? [...chunk, ...agencies] : chunk;
+        const batchCompanies = (bIdx === 0 && agencies.length) ? [...chunk, ...agencies] : chunk;
 
         const payload = {
-          profile: state.profile,
+          profile,
           companies: batchCompanies,
-          criteria: {
-            tracks: Array.from(state.selectedTracks),
-            locations,
-            workModes,
-            includeInternational: els.criteriaIntl.checked,
-            precisionMode: els.criteriaStrict && els.criteriaStrict.checked ? 'strict' : 'broad',
-            customKeywords
-          },
-          forceRefresh: els.forceRefreshAts.checked
+          criteria,
+          forceRefresh
         };
 
         scanAbortController = new AbortController();
@@ -693,6 +832,17 @@
           baseCriteriaRoles += batchResult.funnel.criteriaMatchedRoles || 0;
           baseStrongRoles += batchResult.funnel.strongFitRoles || 0;
           baseStretchRoles += batchResult.funnel.stretchFitRoles || 0;
+
+          // Save completed wave locally in user's browser so accidental tab close never loses progress
+          const remainingEmployers = chunks.slice(bIdx + 1).flat();
+          saveScanCheckpoint({
+            profile,
+            criteria,
+            totalEmployers,
+            finishedOverall,
+            remainingEmployers,
+            completedBatches
+          });
         }
       }
     } catch (err) {
@@ -707,6 +857,7 @@
       }
     } finally {
       scanAbortController = null;
+      isScanning = false;
     }
 
     if (!completedBatches.length) {
@@ -728,6 +879,7 @@
     els.exportDropdown.hidden = false;
     els.navOutreachBadge.hidden = false;
     renderDashboard();
+    renderResumeBanner();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     showToast(
       scanStoppedEarly
@@ -1370,7 +1522,25 @@
     });
 
     els.btnLoadDemo.addEventListener('click', runDemoScan);
-    els.btnRunScan.addEventListener('click', runLiveScan);
+    els.btnRunScan.addEventListener('click', () => runLiveScan(null));
+    if (els.btnResumeScan) {
+      els.btnResumeScan.addEventListener('click', () => {
+        const saved = loadSavedScan();
+        if (saved && (saved.remainingEmployers || []).length) runLiveScan(saved);
+      });
+    }
+    if (els.btnViewSavedResults) {
+      els.btnViewSavedResults.addEventListener('click', () => {
+        const saved = loadSavedScan();
+        if (saved) openSavedResultsDashboard(saved);
+      });
+    }
+    if (els.btnClearSavedScan) {
+      els.btnClearSavedScan.addEventListener('click', () => {
+        clearSavedScan();
+        showToast('Cleared saved scan progress from your browser');
+      });
+    }
     if (els.btnStopScan) {
       els.btnStopScan.addEventListener('click', () => {
         scanStoppedEarly = true;
@@ -1680,6 +1850,7 @@
     function clearLocalBrowserData() {
       localStorage.removeItem(STORAGE_EDITS);
       localStorage.removeItem(STORAGE_KNOWN);
+      clearSavedScan();
       state.outreachEdits = {};
       state.knownContacts = new Set();
       if (state.scanResult) {
@@ -1688,7 +1859,7 @@
         renderExplorerContent();
       }
       closePrivacyModal();
-      showToast('Cleared all saved checkboxes and notes from your browser');
+      showToast('Cleared all saved scan progress, checkboxes, and notes from your browser');
     }
 
     if (els.btnOpenPrivacyNav) els.btnOpenPrivacyNav.addEventListener('click', () => openPrivacyModal(false));
@@ -1718,6 +1889,7 @@
     initTheme();
     initInfoTips();
     bindEvents();
+    renderResumeBanner();
     try {
       const res = await fetch('/api/tracks');
       const data = await res.json();

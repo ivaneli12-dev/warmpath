@@ -26,6 +26,8 @@
     tracks: [],
     profile: null,
     selectedTracks: new Set(),
+    detectedSkillChips: [],
+    selectedSkillChips: new Set(),
     network: null,
     selectedCompanyKeys: new Set(),
     companySearch: '',
@@ -297,14 +299,25 @@
         skillChips.push(pretty);
       }
     }
-    els.profSkills.innerHTML = skillChips.slice(0, 12)
-      .map((s) => `<span class="skill-chip">${esc(s)}</span>`)
-      .join('') || '<span class="skill-chip">Resume text extracted</span>';
+    state.detectedSkillChips = skillChips.slice(0, 12);
+    state.selectedSkillChips = new Set(state.detectedSkillChips);
+    renderSkillPicker();
 
     const citiesOnly = (profile.preferredLocations || []).filter((p) => !/remote/i.test(p));
     els.criteriaLocations.value = citiesOnly[0] || (profile.location && !/remote|united states/i.test(profile.location) ? profile.location : '');
     renderTrackPicker();
     updateRunButton();
+  }
+
+  function renderSkillPicker() {
+    if (!state.detectedSkillChips.length) {
+      els.profSkills.innerHTML = '<span class="skill-chip">Resume text extracted</span>';
+      return;
+    }
+    els.profSkills.innerHTML = state.detectedSkillChips.map((s) => {
+      const on = state.selectedSkillChips.has(s);
+      return `<button type="button" class="skill-chip skill-toggle${on ? ' selected' : ''}" data-pick-skill="${esc(s)}" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(s)}</button>`;
+    }).join('');
   }
 
   function renderTrackPicker() {
@@ -690,7 +703,21 @@
       baseStretchRoles = prevMerged.funnel.stretchFitRoles || 0;
     } else {
       if (!state.profile || !state.network) return;
-      profile = state.profile;
+      // Respect any skills/keywords the user toggled off in Step 1
+      const activeLower = new Set(Array.from(state.selectedSkillChips).map((s) => s.toLowerCase()));
+      const droppedLower = new Set(
+        state.detectedSkillChips
+          .filter((s) => !state.selectedSkillChips.has(s))
+          .map((s) => s.toLowerCase())
+      );
+      profile = {
+        ...state.profile,
+        skills: (state.profile.skills || []).filter((s) => !droppedLower.has(s.toLowerCase())),
+        dynamicTerms: (state.profile.dynamicTerms || []).filter((t) => !droppedLower.has(t.toLowerCase()))
+      };
+      if (activeLower.size > 0 && !profile.skills.length) {
+        profile.skills = Array.from(state.selectedSkillChips);
+      }
       employers = (state.network.companies || []).filter(
         (c) => !c.isAgency && state.selectedCompanyKeys.has(c.companyKey)
       );
@@ -1581,6 +1608,14 @@
       els.resumeStatusTag.classList.remove('ready');
       state.profile = null;
       updateRunButton();
+    });
+    els.profSkills.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pick-skill]');
+      if (!btn) return;
+      const skill = btn.dataset.pickSkill;
+      if (state.selectedSkillChips.has(skill)) state.selectedSkillChips.delete(skill);
+      else state.selectedSkillChips.add(skill);
+      renderSkillPicker();
     });
     els.criteriaTracks.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-pick-track]');

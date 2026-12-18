@@ -1,54 +1,44 @@
-"""Realistic 1-click demo resume & LinkedIn Connections.csv so first-time visitors
-can immediately experience a live multi-ATS scan before uploading their own files.
+"""Fictional 1-click sample resume & LinkedIn Connections.csv so first-time visitors
+can preview a live multi-ATS scan without exposing any real person's data.
 """
 
-DEMO_RESUME_TEXT = """NEFER A. LOPEZ
-San Diego, CA | neferlopez.com | linkedin.com/in/neferlopez
+DEMO_RESUME_TEXT = """ALEX MORGAN
+Boston, MA | alexmorgan.example
 
 SUMMARY
-Revenue Operations (RevOps), GTM Systems, and AI Lifecycle Automation leader with 12+ years of experience
-building governed AI agent workflows, HubSpot Enterprise CRM architecture, paid search & demand generation
-engines, and custom Python/REST API integrations.
+Enterprise Channel & Partnerships leader and Revenue Operations strategist with 11+ years of experience
+scaling B2B SaaS, cloud infrastructure, and cybersecurity partner ecosystems, CRM systems, and enterprise GTM motions.
 
 EXPERIENCE
-Founder & Principal Systems Architect — Radical Red Rocket LLC (2016–Present)
-• Designed and shipped governed AI workflows, AI agent orchestration, OpenAI/LLM pipelines, and custom
-  Python REST API & webhook integrations on AWS and Cloudflare infrastructure.
-• Architected end-to-end HubSpot Enterprise CRM lifecycle systems spanning acquisition, lead routing,
-  attribution, onboarding, and retention.
+Senior Channel & Partnerships Manager — CloudBridge Systems (2021–Present)
+• Led strategic partner enablement, co-selling, and indirect revenue growth across national channel partners
+  and enterprise resellers for cloud security and SaaS deployments.
+• Partnered with CIOs, CISOs, and Solutions Engineers on technical scoping, RFP alignment, and multi-year contracts.
 
-Director of Revenue Operations — Adler Advisors
-• Led Revenue Operations, sales forecasting accuracy, CRM data governance, deal desk handoffs, and
-  automated commercial operations reporting.
+Director of Revenue Operations — Northstar Software (2017–2021)
+• Owned Salesforce & HubSpot CRM architecture, sales operations, territory design, forecasting accuracy,
+  and automated B2B demand generation & attribution workflows.
 
-Director of Demand Generation — Customerville
-• Owned B2B demand generation, paid search (SEM/PPC), multi-touch attribution modeling, and full CRM
-  migration to HubSpot.
+Enterprise Account Executive — Meridian Tech (2014–2017)
+• Managed mid-market and enterprise B2B sales cycles across North America; 2x President's Club honoree.
 
-Paid Search & Digital Media Roles — WordStream & AOL (Patch)
-• Managed high-scale SEM / Google Ads campaigns, paid acquisition optimization, and digital media monetization.
-
-CERTIFICATIONS & TECHNICAL STACK
-• AWS Certified AI Practitioner · AWS Certified Cloud Practitioner · HubSpot Revenue Operations Certification
-• Python, SQL, REST APIs, Webhooks, OpenAI / LLM Workflows, Cloudflare, AWS, HubSpot Enterprise, Salesforce, GA4
+SKILLS & CERTIFICATIONS
+• Channel & Partner Sales, Enterprise B2B Sales, Strategic Alliances, Cybersecurity & Cloud Scoping,
+  Revenue Operations (RevOps), Salesforce, HubSpot, SQL, Python, AWS Certified Cloud Practitioner
 """
 
 DEMO_LINKEDIN_CSV = """Notes:
-"When exporting your connection data, you may notice that some of the email addresses are missing. You will only see email addresses for connections who have allowed their connections to see or download their email address."
+"Sample LinkedIn Connections export with fictional contacts for live ATS preview."
 
 First Name,Last Name,URL,Email Address,Company,Position,Connected On
-Matt,Languis,https://www.linkedin.com/in/mattlanguis,,Rippling,GTM Recruiting,12 Oct 2025
-Jon,Chadiha,https://www.linkedin.com/in/jon-chadiha-6297a6,,Cloudflare,Executive Recruiting Director,04 Sep 2025
-Connor,Brim,https://www.linkedin.com/in/connorbrim,,Coder,Sr. Technical Recruiter,18 Aug 2025
-Rashida,Jamil,https://www.linkedin.com/in/superfastrecruiter,,Serve Robotics,Lead Technical Recruiter,02 Jul 2025
-Jessica,Sugioka,https://www.linkedin.com/in/jessica-sugioka-994180120,,ServiceNow,Senior Recruiter,15 Jun 2025
-Maya,Patel,https://www.linkedin.com/in/mayapatel-demo,,HubSpot,Director of Revenue Operations,09 May 2025
-David,Chen,https://www.linkedin.com/in/davidchen-demo,,Stripe,Senior GTM Systems Manager,22 Apr 2025
-Elena,Rostova,https://www.linkedin.com/in/elenarostova-demo,,Figma,Growth Marketing Lead,11 Apr 2025
-Marcus,Vance,https://www.linkedin.com/in/marcusvance-demo,,Notion,Recruiting Lead - GTM,03 Mar 2025
-Priya,Nair,https://www.linkedin.com/in/priyanair-demo,,Datadog,Revenue Operations Analyst,19 Feb 2025
-Leslie,Mason,https://www.linkedin.com/in/lesliemason,,Intuit,Executive Recruiter,14 Jan 2025
-Juan Manuel,Trevino Cerna,https://www.linkedin.com/in/juanmanueltrevinocerna,,Google,"Recruiter, Go-To-Market ‚òÅÔ∏è",09 Dec 2024
-Tiffany,McGinty,https://www.linkedin.com/in/tiffanymcginty,,Media Recruiting Group,SVP; Recruiting,21 Nov 2024
-Kristen,Sherwin,https://www.linkedin.com/in/kristen-sherwin-1a930a75,,Andiamo! Group,Recruiter,10 Oct 2024
+Jordan,Lee,https://www.linkedin.com/in/sample-jordan-lee,,Cloudflare,Executive Recruiting Director,12 Oct 2025
+Taylor,Brooks,https://www.linkedin.com/in/sample-taylor-brooks,,Rippling,GTM Recruiting,04 Sep 2025
+Sam,Patel,https://www.linkedin.com/in/sample-sam-patel,,Coder,Sr. Technical Recruiter,18 Aug 2025
+Casey,Kim,https://www.linkedin.com/in/sample-casey-kim,,Stripe,Senior GTM Systems Manager,22 Apr 2025
+Morgan,Diaz,https://www.linkedin.com/in/sample-morgan-diaz,,Figma,Growth Marketing Lead,11 Apr 2025
+Riley,Chen,https://www.linkedin.com/in/sample-riley-chen,,Notion,Recruiting Lead - GTM,03 Mar 2025
+Jamie,Nair,https://www.linkedin.com/in/sample-jamie-nair,,Datadog,Channel Partner Manager,19 Feb 2025
+Avery,Cole,https://www.linkedin.com/in/sample-avery-cole,,Huntress,Senior Technical Recruiter,15 Jan 2025
+Quinn,Shaw,https://www.linkedin.com/in/sample-quinn-shaw,,SentinelOne,Director of Channel Sales,08 Jan 2025
+Drew,Park,https://www.linkedin.com/in/sample-drew-park,,Okta,Partner Account Manager,02 Jan 2025
 """

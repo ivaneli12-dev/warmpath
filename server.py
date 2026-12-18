@@ -122,7 +122,7 @@ async def handle_parse_linkedin(request: web.Request) -> web.Response:
 
 
 async def handle_demo_inputs(_request: web.Request) -> web.Response:
-    profile = parse_resume_profile("Nefer_Lopez_Resume.txt", DEMO_RESUME_TEXT.encode("utf-8"))
+    profile = parse_resume_profile("Sample_Resume_Alex_Morgan.txt", DEMO_RESUME_TEXT.encode("utf-8"))
     network = parse_linkedin_csv(DEMO_LINKEDIN_CSV)
     for comp in network["companies"]:
         comp["knownAts"] = has_known_ats(comp["companyKey"])

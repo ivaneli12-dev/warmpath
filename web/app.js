@@ -53,6 +53,7 @@
     btnThemeToggle: document.getElementById('btn-theme-toggle'),
     iconMoon: document.getElementById('icon-moon'),
     iconSun: document.getElementById('icon-sun'),
+    demoCtaRow: document.getElementById('demo-cta-row'),
     btnLoadDemo: document.getElementById('btn-load-demo'),
 
     // Step 1
@@ -443,6 +444,10 @@
   }
 
   function updateRunButton() {
+    // Hide the demo CTA once the user has uploaded their own resume or CSV so they never click it by mistake
+    if (els.demoCtaRow) {
+      els.demoCtaRow.hidden = Boolean(state.profile || state.network);
+    }
     const ready = Boolean(state.profile && state.network && state.selectedCompanyKeys.size > 0);
     els.btnRunScan.disabled = !ready;
     if (!state.profile && !state.network) {
@@ -453,7 +458,8 @@
       els.runScanLabel.textContent = 'Select at least 1 company (Step 2) to scan';
     } else {
       const n = Math.min(state.selectedCompanyKeys.size, 60);
-      els.runScanLabel.textContent = `Run live ATS scan across ${n} ${n === 1 ? 'company' : 'companies'}`;
+      const who = state.profile.candidateName && state.profile.candidateName !== 'Candidate' ? ` for ${state.profile.candidateName}` : '';
+      els.runScanLabel.textContent = `Run live ATS scan${who} (${n} ${n === 1 ? 'company' : 'companies'})`;
     }
   }
 

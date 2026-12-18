@@ -70,10 +70,42 @@ def _classify_location(loc_str: str, preferred_locations: List[str]) -> Tuple[st
     return "other", is_us_compatible, False
 
 
+def _job_persona(title: str) -> str:
+    """Determines whether a job TITLE is a hands-on technical/coding role vs commercial/channel/sales vs corporate G&A."""
+    t = (title or "").lower()
+    if any(k in t for k in [
+        "channel", "partner manager", "partner account", "partner sales", "partner enablement",
+        "alliances", "account executive", "sales executive", "sales director", "sales manager",
+        "business development", "account manager", "customer success", "renewals", "territory",
+        "marketing", "demand gen", "revops", "revenue operations", "sales operations", "sales enablement",
+    ]):
+        return "commercial"
+    if any(k in t for k in [
+        "solutions engineer", "sales engineer", "solutions architect", "solution consultant",
+        "forward deployed", "partner deployed", "customer engineer", "field ciso", "security advisor",
+        "technology advisor", "pre-sales", "presales",
+    ]):
+        return "hybrid"
+    if any(k in t for k in [
+        "software engineer", "backend", "frontend", "full stack", "fullstack", "devops", "sre",
+        "site reliability", "security engineer", "soc analyst", "security analyst", "penetration",
+        "network engineer", "systems engineer", "systems administrator", "help desk", "helpdesk",
+        "it support", "data engineer", "data scientist", "ml engineer", "ai engineer",
+        "firmware", "hardware engineer", "qa engineer", "test engineer", "developer", "designer",
+    ]):
+        return "technical"
+    if any(k in t for k in [
+        "accountant", "accounting", "controller", "payroll", "tax ", "auditor", "attorney",
+        "counsel", "paralegal", "recruiter", "recruiting", "talent acquisition", "hrbp",
+        "human resources", "nurse", "pharmacist",
+    ]):
+        return "business"
+    return "hybrid"
+
+
 def classify_job_track(title: str, department: str, description: str) -> Optional[Dict[str, Any]]:
     title_low = (title or "").lower()
     dept_low = (department or "").lower()
-    desc_low = (description or "")[:1500].lower()
 
     best_track = None
     best_score = 0
@@ -81,16 +113,15 @@ def classify_job_track(title: str, department: str, description: str) -> Optiona
         score = 0
         for kw in tr["keywords"]:
             if kw in title_low:
-                score += 5
+                score += 6
             elif kw in dept_low:
                 score += 2
-            elif kw in desc_low:
-                score += 1
         if score > best_score:
             best_score = score
             best_track = tr
 
-    if best_score >= 3:
+    # Require at least a strong title or department signal — never misclassify solely from body boilerplate!
+    if best_score >= 4:
         return best_track
     return None
 
@@ -175,34 +206,54 @@ def matches_criteria(
     include_international: bool = False,
     custom_keywords: Optional[List[str]] = None,
     profile: Optional[Dict[str, Any]] = None,
+    precision_mode: str = "strict",
 ) -> Tuple[bool, Optional[Dict[str, Any]], str]:
-    """Stage 1: Resume-First + Criteria Discovery.
-    A job passes if its location is compatible AND ANY of the following hold:
-    - Matches a user-selected job family / track
-    - Matches a user-supplied custom keyword
-    - Strongly matches the user's OWN uploaded resume titles / domain terms directly!
+    """Stage 1: Precision-First Resume + Criteria Discovery.
+    Enforces Persona Guardrails so Commercial/Channel/Sales leaders aren't flooded
+    with hands-on Software/SOC/DevOps Engineer roles (and vice versa).
     """
     loc_bucket, is_us_compat, _ = _classify_location(job.get("location", ""), preferred_locations)
     if not include_international and not is_us_compat:
         return False, None, loc_bucket
 
-    track = classify_job_track(job.get("title", ""), job.get("department", ""), job.get("description", ""))
-    blob = f"{job.get('title', '')} {job.get('department', '')}".lower()
+    title = job.get("title", "")
+    title_low = title.lower()
+    dept_low = (job.get("department") or "").lower()
+
+    # Persona guardrail (huge precision win!)
+    cand_persona = (profile or {}).get("persona") or "hybrid"
+    job_p = _job_persona(title)
+    if precision_mode == "strict":
+        if cand_persona == "commercial" and job_p in ("technical", "business"):
+            return False, None, loc_bucket
+        if cand_persona == "technical" and job_p in ("commercial", "business"):
+            return False, None, loc_bucket
+        if cand_persona == "business" and job_p in ("technical", "commercial"):
+            return False, None, loc_bucket
+
+        # Also skip clearly mismatched entry-level SDR/BDR/Intern roles for Director/VP/10+ yr candidates
+        cand_sen = float((profile or {}).get("seniorityScore") or 2.5)
+        if cand_sen >= 3.5 and any(re.search(rf"\b{k}\b", title_low) for k in ["intern", "internship", "new grad", "sdr", "bdr", "sales development representative", "business development representative", "coordinator"]):
+            return False, None, loc_bucket
+
+    track = classify_job_track(title, job.get("department", ""), job.get("description", ""))
+    blob = f"{title_low} {dept_low}"
 
     custom_hit = bool(custom_keywords and any(kw.lower().strip() in blob for kw in custom_keywords if kw.strip()))
     track_hit = bool(selected_tracks and track is not None and track["id"] in selected_tracks)
 
-    # Open door #3: Direct resume match (even for niche careers outside selected track chips!)
+    # Direct resume match (requires title-level relevance in strict mode so boilerplate JDs don't leak in)
     resume_hit = False
     if profile:
         aff_score, _ = _dynamic_resume_affinity(job, profile)
-        # If user selected specific tracks, require strong direct resume title/JD match (>=6) to surface extra cross-track roles;
-        # if user left tracks empty ("pure resume mode"), >=4 surfaces all relevant roles from their resume!
-        threshold = 6 if selected_tracks else 4
-        resume_hit = aff_score >= threshold
+        title_tokens = _resume_title_tokens(profile)
+        title_overlap = sum(1 for tok in title_tokens if re.search(rf"(?<![a-z0-9]){re.escape(tok)}(?![a-z0-9])", title_low))
+        if precision_mode == "strict":
+            resume_hit = (title_overlap >= 1 and aff_score >= 6) or (not selected_tracks and title_overlap >= 1 and aff_score >= 4)
+        else:
+            resume_hit = aff_score >= (6 if selected_tracks else 4)
 
     if track_hit or custom_hit or resume_hit:
-        # Provide a clean dynamic label if job fell outside the 18 standard families
         if track is None:
             dept = (job.get("department") or "").strip()
             track = {

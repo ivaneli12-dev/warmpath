@@ -74,6 +74,7 @@
     criteriaTracks: document.getElementById('criteria-tracks'),
     criteriaLocations: document.getElementById('criteria-locations'),
     criteriaKeywords: document.getElementById('criteria-keywords'),
+    criteriaStrict: document.getElementById('criteria-strict'),
     criteriaIntl: document.getElementById('criteria-intl'),
     btnReplaceResume: document.getElementById('btn-replace-resume'),
 
@@ -259,7 +260,7 @@
     els.resumeStatusTag.classList.add('ready');
 
     els.profName.textContent = profile.candidateName || 'Candidate';
-    const metaParts = [profile.seniorityLabel, `${profile.yearsExperience}+ yrs`, profile.location];
+    const metaParts = [profile.personaLabel, profile.seniorityLabel, `${profile.yearsExperience}+ yrs`, profile.location];
     if (profile.portfolioUrl) metaParts.push(profile.portfolioUrl);
     els.profMeta.textContent = metaParts.filter(Boolean).join(' · ');
 
@@ -478,6 +479,7 @@
         tracks: Array.from(state.selectedTracks),
         locations: locations.length ? locations : ['Remote US'],
         includeInternational: els.criteriaIntl.checked,
+        precisionMode: els.criteriaStrict && els.criteriaStrict.checked ? 'strict' : 'broad',
         customKeywords
       },
       forceRefresh: els.forceRefreshAts.checked,
@@ -565,6 +567,10 @@
     } else if (eventName === 'scan_complete') {
       state.scanResult = data;
       resetExplorerFilters();
+      // Default to Strong Fit when High Precision is enabled and Strong Fits exist, so results feel laser-focused!
+      if (els.criteriaStrict && els.criteriaStrict.checked && data.funnel.strongFitRoles > 0) {
+        state.fitTab = 'strong';
+      }
       els.scanProgressPanel.hidden = true;
       els.resultsDashboard.hidden = false;
       els.btnToggleSetup.hidden = false;

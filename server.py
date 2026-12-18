@@ -157,6 +157,7 @@ async def handle_scan_stream(request: web.Request) -> web.StreamResponse:
     selected_tracks = criteria["tracks"] if "tracks" in criteria else (profile.get("suggestedTracks") or [])
     preferred_locations = criteria.get("locations") or profile.get("preferredLocations") or ["Remote US"]
     include_intl = bool(criteria.get("includeInternational", False))
+    precision_mode = criteria.get("precisionMode") or "strict"
     custom_keywords = criteria.get("customKeywords") or []
 
     resp = web.StreamResponse(
@@ -217,6 +218,7 @@ async def handle_scan_stream(request: web.Request) -> web.StreamResponse:
                     include_international=include_intl,
                     custom_keywords=custom_keywords,
                     profile=profile,
+                    precision_mode=precision_mode,
                 )
                 if not is_match:
                     continue

@@ -99,10 +99,72 @@ KNOWN_ATS_BOARDS: Dict[str, Tuple[str, str]] = {
     "visa": ("smartrecruiters", "Visa"),
     "bosch": ("smartrecruiters", "BoschGroup"),
     "linkedin": ("smartrecruiters", "LinkedIn"),
+    # Cybersecurity, MSSP, Telecom/UCaaS, Cloud Networking & Channel Ecosystem
+    "huntress": ("greenhouse", "huntress"),
+    "expel": ("greenhouse", "expel"),
+    "arctic wolf": ("greenhouse", "arcticwolf"),
+    "sentinelone": ("greenhouse", "sentinelone"),
+    "abnormal security": ("greenhouse", "abnormalsecurity"),
+    "snyk": ("greenhouse", "snyk"),
+    "wiz": ("greenhouse", "wiz"),
+    "rapid7": ("greenhouse", "rapid7"),
+    "rubrik": ("greenhouse", "rubrik"),
+    "netskope": ("greenhouse", "netskope"),
+    "cribl": ("greenhouse", "cribl"),
+    "tailscale": ("greenhouse", "tailscale"),
+    "jumpcloud": ("greenhouse", "jumpcloud"),
+    "verkada": ("greenhouse", "verkada"),
+    "ninjaone": ("greenhouse", "ninjaone"),
+    "n-able": ("greenhouse", "nable"),
+    "auvik": ("greenhouse", "auvik"),
+    "auvik networks": ("greenhouse", "auvik"),
+    "cato networks": ("greenhouse", "catonetworks"),
+    "dialpad": ("greenhouse", "dialpad"),
+    "nextiva": ("greenhouse", "nextiva"),
+    "appdirect": ("greenhouse", "appdirect"),
+    "pax8": ("greenhouse", "pax8"),
+    "esentire": ("greenhouse", "esentire"),
+    "tanium": ("greenhouse", "tanium"),
+    "proofpoint": ("greenhouse", "proofpoint"),
+    "cyera": ("greenhouse", "cyera"),
+    "chainguard": ("greenhouse", "chainguard"),
+    "drata": ("ashby", "drata"),
+    "sublime security": ("ashby", "sublimesecurity"),
+    "island": ("ashby", "island"),
+    "torq": ("greenhouse", "torq"),
+    "orca security": ("greenhouse", "orcasecurity"),
+    "pentera": ("greenhouse", "pentera"),
+    "connectwise": ("greenhouse", "connectwise"),
+    "kaseya": ("greenhouse", "kaseya"),
+    "sophos": ("greenhouse", "sophos"),
+    "aryaka": ("greenhouse", "aryaka"),
+    "ringcentral": ("greenhouse", "ringcentral"),
+    "bandwidth": ("greenhouse", "bandwidth"),
+    "telnyx": ("greenhouse", "telnyx"),
+    "aircall": ("lever", "aircall"),
+    "five9": ("greenhouse", "five9"),
+    "zoom": ("greenhouse", "zoom"),
 }
 
 # Companies known to run gated/custom portals (Workday/Eightfold/custom auth)
 KNOWN_PORTAL_URLS: Dict[str, str] = {
+    "crowdstrike": "https://crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers",
+    "palo alto networks": "https://jobs.paloaltonetworks.com/en/jobs/",
+    "zscaler": "https://www.zscaler.com/careers",
+    "cisco": "https://jobs.cisco.com/",
+    "fortinet": "https://www.fortinet.com/corporate/careers",
+    "genesys": "https://genesys.wd1.myworkdayjobs.com/Genesys",
+    "8x8": "https://www.8x8.com/about/careers",
+    "vonage": "https://www.vonage.com/about-us/careers/",
+    "cdw": "https://www.cdwjobs.com/",
+    "optiv": "https://www.optiv.com/careers",
+    "presidio": "https://www.presidio.com/careers/",
+    "dataprise": "https://www.dataprise.com/about/careers/",
+    "sandler partners": "https://www.sandlerpartners.com/careers/",
+    "telarus": "https://www.telarus.com/careers/",
+    "avant": "https://goavant.net/careers/",
+    "td synnex": "https://careers.tdsynnex.com/",
+    "ingram micro": "https://www.ingrammicro.com/en-us/company/careers",
     "intuit": "https://jobs.intuit.com/search-jobs",
     "google": "https://www.google.com/about/careers/applications/jobs/results/",
     "amazon": "https://www.amazon.jobs/en/",
@@ -399,8 +461,8 @@ async def fetch_company_jobs(
 
     # 3. Auto-discover public ATS board via lightweight concurrent slug probing
     slugs = _slug_candidates(company_name, company_key)
-    probe_order = ["greenhouse", "ashby", "lever"]
-    for slug in slugs[:2]:
+    probe_order = ["greenhouse", "ashby", "lever", "smartrecruiters"]
+    for slug in slugs[:3]:
         tasks = [FETCHERS[ats](session, slug) for ats in probe_order]
         outcomes = await asyncio.gather(*tasks, return_exceptions=True)
         for ats, res in zip(probe_order, outcomes):

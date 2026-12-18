@@ -51,17 +51,17 @@ STOPWORDS = {
 }
 
 SKILL_CATALOG: Dict[str, List[str]] = {
-    # Sales, Business Development & Channel
-    "Enterprise / B2B Sales": ["account executive", "enterprise sales", "b2b sales", "quota", "new business", "closing", "outbound sales", "inside sales", "outside sales", "territory sales", "meddpicc", "meddic", "sandler", "challenger sales"],
-    "Channel & Partnerships": ["channel sales", "channel partner", "partner manager", "alliances", "reseller", "msp", "var", "strategic partnerships", "business development"],
+    # Sales, Channel, Partnerships & Business Development
+    "Channel & Partner Sales": ["channel manager", "channel sales", "channel partner", "partner manager", "partner account manager", "partner enablement", "alliances", "strategic alliances", "reseller", "msp", "mssp", "tsd", "technology solutions distributor", "var", "indirect sales", "partner ecosystem", "avant", "telarus", "sandler partners", "appdirect", "pax8"],
+    "Enterprise / B2B Sales": ["account executive", "enterprise sales", "b2b sales", "quota", "new business", "closing", "outbound sales", "inside sales", "outside sales", "territory sales", "meddpicc", "meddic", "sandler", "challenger sales", "president's club", "technology advisor", "executive advisory", "c-suite consultation"],
     "Account Management & Renewals": ["account manager", "account management", "renewals", "upsell", "cross-sell", "expansion", "book of business", "client retention", "churn"],
     "Customer Success & Implementation": ["customer success", "onboarding", "implementation", "client services", "customer experience", "cx", "qbr", "ebr", "nps", "csat"],
-    "Solutions / Sales Engineering": ["solutions architect", "solution consultant", "solutions engineer", "sales engineer", "pre-sales", "presales", "forward deployed", "partner deployed", "rfp", "poc", "technical discovery"],
+    "Solutions / Pre-Sales Advisory": ["solutions architect", "solution consultant", "solutions engineer", "sales engineer", "pre-sales", "presales", "forward deployed", "partner deployed", "rfp", "poc", "technical discovery", "technical scoping", "sow alignment", "professional services"],
     # Telecom, VoIP, Networking & IT
-    "VoIP & Unified Communications": ["voip", "ucaas", "ccaas", "sip", "sip trunking", "pbx", "webrtc", "telecom", "telecommunications", "unified communications", "contact center", "ringcentral", "8x8", "five9", "twilio", "genesys", "zoom phone", "teams phone", "asterisk", "freeswitch", "session border controller", "sbc"],
-    "Networking & Infrastructure": ["tcp/ip", "bgp", "vlan", "vpn", "sd-wan", "firewall", "cisco", "juniper", "meraki", "dns", "dhcp", "lan", "wan", "network engineer", "network operations", "noc", "fiber", "isp"],
-    "IT Support & Systems Admin": ["active directory", "okta", "jamf", "intune", "microsoft 365", "o365", "google workspace", "helpdesk", "service desk", "servicenow", "itil", "sysadmin", "systems administrator", "endpoint"],
-    "Cybersecurity & Compliance": ["cybersecurity", "infosec", "zero trust", "soc 2", "iso 27001", "hipaa", "gdpr", "iam", "siem", "splunk", "crowdstrike", "penetration testing", "vulnerability", "nist", "devsecops"],
+    "VoIP, UCaaS & Telecom": ["voip", "ucaas", "ccaas", "sip", "sip trunking", "pbx", "webrtc", "telecom", "telecommunications", "unified communications", "contact center", "ringcentral", "8x8", "five9", "twilio", "genesys", "zoom phone", "teams phone", "asterisk", "freeswitch", "pots replacement", "dedicated fiber", "carrier"],
+    "Networking & Infrastructure": ["tcp/ip", "bgp", "vlan", "vpn", "sd-wan", "firewall", "cisco", "juniper", "meraki", "dns", "dhcp", "lan", "wan", "network engineer", "network operations", "noc", "fiber", "isp", "disaster recovery", "business continuity", "bc/dr"],
+    "Managed IT & Systems Admin": ["managed service provider", "managed it", "active directory", "okta", "jamf", "intune", "microsoft 365", "o365", "google workspace", "helpdesk", "service desk", "servicenow", "itil", "sysadmin", "systems administrator", "endpoint", "patch management"],
+    "Cybersecurity, MSSP & GRC": ["cybersecurity", "mssp", "managed security", "edr", "xdr", "soc", "soc-as-a-service", "infosec", "zero trust", "soc 2", "iso 27001", "hipaa", "gdpr", "iam", "siem", "splunk", "crowdstrike", "penetration testing", "vulnerability", "nist", "tprm", "third-party risk", "devsecops", "incident readiness"],
     # Software, Cloud & Data Engineering
     "Cloud & DevOps": ["aws", "amazon web services", "gcp", "google cloud", "azure", "cloudflare", "docker", "kubernetes", "terraform", "ci/cd", "github actions", "linux", "jenkins", "ansible", "sre", "devops"],
     "Backend & APIs": ["python", "java", "golang", "c#", ".net", "node.js", "ruby", "php", "rust", "c++", "rest api", "graphql", "microservices", "webhook", "postgres", "postgresql", "mysql", "redis", "kafka"],
@@ -86,26 +86,27 @@ SKILL_CATALOG: Dict[str, List[str]] = {
     "Healthcare & Life Sciences": ["clinical", "healthcare", "ehr", "epic", "fda", "pharma", "biotech", "medical device", "medtech", "patient", "hipaa", "clinical trials", "nursing"],
 }
 
-# Universal 18-family job taxonomy covering virtually all corporate/tech functions
+# Universal 19-family job taxonomy with dedicated Channel & Partnerships track
 TRACK_DEFINITIONS: List[Dict[str, Any]] = [
-    {"id": "sales-ae", "label": "Sales & Account Executive", "group": "Revenue & Customer", "keywords": ["account executive", "sales executive", "enterprise sales", "mid-market sales", "commercial sales", "regional sales", "sales director", "vp of sales", "head of sales", "business development", "bdr", "sdr", "channel sales", "partner sales", "territory manager", "sales representative"]},
-    {"id": "customer-success", "label": "Customer Success & Account Mgmt", "group": "Revenue & Customer", "keywords": ["customer success", "account manager", "account management", "client success", "renewals", "client partner", "customer onboarding", "implementation manager", "technical account manager", "tam", "relationship manager"]},
-    {"id": "solutions-se", "label": "Solutions & Sales Engineering", "group": "Revenue & Customer", "keywords": ["solutions architect", "solution consultant", "solutions engineer", "sales engineer", "pre-sales", "presales", "forward deployed", "partner deployed", "field engineer", "customer engineer", "deployment"]},
-    {"id": "telecom-network", "label": "Telecom, VoIP & Network Eng", "group": "Engineering & IT", "keywords": ["voip", "ucaas", "ccaas", "sip", "telecom", "telecommunications", "unified communications", "contact center", "network engineer", "network architect", "network operations", "voice engineer", "telephony", "noc", "wireless", "fiber"]},
-    {"id": "software-eng", "label": "Software Engineering", "group": "Engineering & IT", "keywords": ["software engineer", "backend engineer", "frontend engineer", "full stack", "fullstack", "mobile engineer", "ios engineer", "android engineer", "platform engineer", "systems engineer", "engineering manager", "staff engineer", "principal engineer"]},
-    {"id": "cloud-devops-it", "label": "Cloud, DevOps, Security & IT", "group": "Engineering & IT", "keywords": ["devops", "site reliability", "sre", "cloud engineer", "infrastructure engineer", "security engineer", "cybersecurity", "infosec", "systems administrator", "it manager", "it support", "enterprise it", "help desk"]},
-    {"id": "ai-ml-ops", "label": "AI, ML & Automation", "group": "Data & AI", "keywords": ["ai ops", "ai operations", "ai engineer", "agentic", "machine learning", "ml engineer", "applied ai", "ai automation", "ai enablement", "ai transformation", "llm", "genai", "prompt"]},
-    {"id": "data-analytics", "label": "Data Science, Analytics & BI", "group": "Data & AI", "keywords": ["data scientist", "data engineer", "data analyst", "analytics engineer", "business intelligence", "bi analyst", "marketing analytics", "revenue analytics", "quantitative"]},
-    {"id": "product-mgmt", "label": "Product & Program Management", "group": "Product & Design", "keywords": ["product manager", "product management", "product owner", "product operations", "product ops", "technical program manager", "program manager", "project manager", "pmo"]},
-    {"id": "design-ux", "label": "Design & UX Research", "group": "Product & Design", "keywords": ["product designer", "ux designer", "ui designer", "ux researcher", "design systems", "brand designer", "creative director", "visual designer", "graphic designer"]},
-    {"id": "revops-gtm", "label": "RevOps, Sales Ops & GTM Systems", "group": "Operations & Growth", "keywords": ["revops", "revenue operations", "sales operations", "sales ops", "gtm ops", "go-to-market operations", "gtm automation", "gtm systems", "gtm engineer", "gtm technologist", "gtm strategy", "commercial operations", "deal desk", "sales enablement", "revenue strategy"]},
-    {"id": "marketing-growth", "label": "Marketing, Demand Gen & Growth", "group": "Operations & Growth", "keywords": ["demand gen", "demand generation", "growth marketing", "growth lead", "product marketing", "field marketing", "digital marketing", "paid search", "paid media", "search marketing", "marketing operations", "marketing ops", "martech", "brand marketing", "content marketing", "ad ops", "communications", "marketing manager", "director of marketing"]},
-    {"id": "business-systems", "label": "Business Systems & CRM", "group": "Operations & Growth", "keywords": ["business systems", "crm", "salesforce admin", "salesforce developer", "hubspot", "erp", "netsuite", "workday analyst", "enterprise applications", "enterprise systems"]},
-    {"id": "bizops-supply", "label": "BizOps, Strategy & Supply Chain", "group": "Business & Corporate", "keywords": ["business operations", "bizops", "chief of staff", "corporate strategy", "strategy & operations", "operations manager", "supply chain", "logistics", "procurement", "vendor manager", "commercialization", "field operations"]},
-    {"id": "finance-acct", "label": "Finance, FP&A & Accounting", "group": "Business & Corporate", "keywords": ["finance", "fp&a", "financial analyst", "accountant", "accounting", "controller", "payroll", "tax", "audit", "treasury", "billing", "accounts payable", "accounts receivable", "investor relations"]},
-    {"id": "people-hr", "label": "People, HR & Recruiting", "group": "Business & Corporate", "keywords": ["recruiter", "recruiting", "talent acquisition", "sourcer", "human resources", "people partner", "hrbp", "people operations", "compensation", "benefits", "learning & development", "workplace"]},
-    {"id": "legal-compliance", "label": "Legal, Contracts & Compliance", "group": "Business & Corporate", "keywords": ["counsel", "attorney", "lawyer", "paralegal", "legal operations", "contracts manager", "compliance", "privacy", "regulatory", "risk manager", "trust & safety"]},
-    {"id": "healthcare-clinical", "label": "Healthcare & Clinical", "group": "Specialized", "keywords": ["clinical", "medical", "healthcare", "nurse", "pharmacist", "biotech", "regulatory affairs", "patient", "health"]},
+    {"id": "channel-partners", "label": "Channel, Partnerships & Alliances", "group": "Revenue & Customer", "persona": "commercial", "keywords": ["channel manager", "channel account manager", "channel sales", "channel director", "partner manager", "partner account manager", "partner sales", "partner enablement", "strategic alliances", "alliances manager", "alliances director", "partnerships manager", "strategic partnerships", "ecosystem partner", "indirect sales", "msp sales", "mssp", "reseller", "channel development", "partner development", "tsd"]},
+    {"id": "sales-ae", "label": "Enterprise & B2B Sales", "group": "Revenue & Customer", "persona": "commercial", "keywords": ["account executive", "sales executive", "enterprise sales", "mid-market sales", "commercial sales", "regional sales", "sales director", "vp of sales", "head of sales", "business development", "territory manager", "sales manager", "technology advisor", "managed services sales", "security sales", "cybersecurity sales", "telecom sales"]},
+    {"id": "customer-success", "label": "Customer Success & Account Mgmt", "group": "Revenue & Customer", "persona": "commercial", "keywords": ["customer success", "account manager", "account management", "client success", "renewals", "client partner", "customer onboarding", "implementation manager", "technical account manager", "relationship manager", "client director"]},
+    {"id": "solutions-se", "label": "Solutions & Pre-Sales Advisory", "group": "Revenue & Customer", "persona": "hybrid", "keywords": ["solutions architect", "solution consultant", "solutions engineer", "sales engineer", "pre-sales", "presales", "forward deployed", "partner deployed", "field engineer", "customer engineer", "advisory consultant", "security advisor", "field ciso"]},
+    {"id": "telecom-network", "label": "Telecom, VoIP & Network Eng", "group": "Engineering & IT", "persona": "technical", "keywords": ["network engineer", "network architect", "network operations", "voice engineer", "voip engineer", "telephony engineer", "noc engineer", "telecom engineer", "wireless engineer", "fiber engineer", "unified communications engineer"]},
+    {"id": "software-eng", "label": "Software Engineering", "group": "Engineering & IT", "persona": "technical", "keywords": ["software engineer", "backend engineer", "frontend engineer", "full stack", "fullstack", "mobile engineer", "ios engineer", "android engineer", "platform engineer", "systems engineer", "engineering manager", "staff engineer", "principal engineer", "firmware engineer", "developer"]},
+    {"id": "cloud-devops-it", "label": "Cloud, DevOps, Security & IT Eng", "group": "Engineering & IT", "persona": "technical", "keywords": ["devops", "site reliability", "sre", "cloud engineer", "infrastructure engineer", "security engineer", "soc analyst", "security analyst", "penetration tester", "systems administrator", "it manager", "it support", "enterprise it", "help desk", "cybersecurity engineer"]},
+    {"id": "ai-ml-ops", "label": "AI, ML & Automation", "group": "Data & AI", "persona": "hybrid", "keywords": ["ai ops", "ai operations", "ai engineer", "agentic", "machine learning", "ml engineer", "applied ai", "ai automation", "ai enablement", "ai transformation", "llm", "genai"]},
+    {"id": "data-analytics", "label": "Data Science, Analytics & BI", "group": "Data & AI", "persona": "technical", "keywords": ["data scientist", "data engineer", "data analyst", "analytics engineer", "business intelligence", "bi analyst", "marketing analytics", "revenue analytics"]},
+    {"id": "product-mgmt", "label": "Product & Program Management", "group": "Product & Design", "persona": "hybrid", "keywords": ["product manager", "product management", "product owner", "product operations", "product ops", "technical program manager", "program manager", "project manager", "pmo"]},
+    {"id": "design-ux", "label": "Design & UX Research", "group": "Product & Design", "persona": "technical", "keywords": ["product designer", "ux designer", "ui designer", "ux researcher", "design systems", "brand designer", "creative director", "visual designer"]},
+    {"id": "revops-gtm", "label": "RevOps, Sales Ops & GTM Systems", "group": "Operations & Growth", "persona": "commercial", "keywords": ["revops", "revenue operations", "sales operations", "sales ops", "gtm ops", "go-to-market operations", "gtm automation", "gtm systems", "gtm engineer", "gtm technologist", "gtm strategy", "commercial operations", "deal desk", "sales enablement", "revenue strategy"]},
+    {"id": "marketing-growth", "label": "Marketing, Demand Gen & Growth", "group": "Operations & Growth", "persona": "commercial", "keywords": ["demand gen", "demand generation", "growth marketing", "growth lead", "product marketing", "field marketing", "digital marketing", "paid search", "paid media", "search marketing", "marketing operations", "marketing ops", "martech", "brand marketing", "content marketing", "ad ops", "communications", "marketing manager", "director of marketing"]},
+    {"id": "business-systems", "label": "Business Systems & CRM", "group": "Operations & Growth", "persona": "hybrid", "keywords": ["business systems", "crm", "salesforce admin", "salesforce developer", "hubspot", "erp", "netsuite", "workday analyst", "enterprise applications"]},
+    {"id": "bizops-supply", "label": "BizOps, Strategy & Supply Chain", "group": "Business & Corporate", "persona": "business", "keywords": ["business operations", "bizops", "chief of staff", "corporate strategy", "strategy & operations", "operations manager", "supply chain", "logistics", "procurement", "vendor manager", "commercialization", "field operations"]},
+    {"id": "finance-acct", "label": "Finance, FP&A & Accounting", "group": "Business & Corporate", "persona": "business", "keywords": ["finance", "fp&a", "financial analyst", "accountant", "accounting", "controller", "payroll", "tax", "audit", "treasury", "billing", "accounts payable", "accounts receivable", "investor relations"]},
+    {"id": "people-hr", "label": "People, HR & Recruiting", "group": "Business & Corporate", "persona": "business", "keywords": ["recruiter", "recruiting", "talent acquisition", "sourcer", "human resources", "people partner", "hrbp", "people operations", "compensation", "benefits", "learning & development"]},
+    {"id": "legal-compliance", "label": "Legal, Contracts & Compliance", "group": "Business & Corporate", "persona": "business", "keywords": ["counsel", "attorney", "lawyer", "paralegal", "legal operations", "contracts manager", "compliance manager", "privacy counsel", "regulatory", "risk manager", "third-party risk", "grc"]},
+    {"id": "healthcare-clinical", "label": "Healthcare & Clinical", "group": "Specialized", "persona": "business", "keywords": ["clinical", "medical", "healthcare", "nurse", "pharmacist", "biotech", "regulatory affairs", "patient"]},
 ]
 
 SENIORITY_LEVELS = [
@@ -220,19 +221,22 @@ def _detect_url(text: str) -> str:
 
 
 def _detect_location(text: str) -> str:
-    top_chunk = "\n".join(text.splitlines()[:25])
+    """Picks the city appearing EARLIEST in the resume (header / most recent role)."""
+    best_city = None
+    best_pos = 10**9
     for city in COMMON_US_CITIES:
-        if re.search(rf"\b{re.escape(city)}\b", top_chunk, re.I):
-            return city
-    for city in COMMON_US_CITIES:
-        if re.search(rf"\b{re.escape(city)}\b", text, re.I):
-            return city
-    return "Remote US"
+        m = re.search(rf"\b{re.escape(city)}\b", text, re.I)
+        if m and m.start() < best_pos:
+            best_pos = m.start()
+            best_city = city
+    return best_city or "Remote US"
 
 
 def _detect_seniority(text: str, years: int) -> Tuple[str, float]:
-    head = "\n".join(text.splitlines()[:45]).lower()
-    full = text.lower()
+    # Ignore awards like "President's Club" so they don't misclassify as C-suite President
+    cleaned = re.sub(r"president'?s\s+club", "", text, flags=re.I)
+    head = "\n".join(cleaned.splitlines()[:45]).lower()
+    full = cleaned.lower()
     for code, score, kws in SENIORITY_LEVELS:
         for kw in kws:
             if re.search(rf"\b{re.escape(kw.strip())}\b", head):
@@ -341,6 +345,47 @@ def _extract_dynamic_terms(text: str, matched_keywords: List[str]) -> List[str]:
     return terms[:40]
 
 
+def _detect_primary_persona(past_titles: List[str], low_text: str) -> str:
+    """Distinguishes WHAT the candidate DOES (Commercial/Channel/Sales vs Hands-On Technical/Eng vs Corporate Business)
+    from WHAT DOMAIN they sell or work in (e.g. Cybersecurity, Telecom, Cloud).
+    """
+    titles_blob = " ".join(past_titles[:6]).lower()
+    if not titles_blob:
+        titles_blob = low_text[:800]
+
+    commercial_pats = [
+        "channel", "partner", "alliance", "sales", "account executive", "business development",
+        "account manager", "customer success", "technology advisor", "marketing", "demand gen", "revops",
+    ]
+    technical_pats = [
+        "software engineer", "backend", "frontend", "full stack", "devops", "sre",
+        "site reliability", "network engineer", "security engineer", "soc analyst",
+        "data engineer", "data scientist", "ml engineer", "systems administrator", "developer",
+        "architect", "programmer", "firmware",
+    ]
+    business_pats = [
+        "controller", "accountant", "finance", "fp&a", "attorney", "counsel", "paralegal",
+        "recruiter", "human resources", "hrbp", "supply chain", "procurement", "nurse", "clinical",
+    ]
+
+    c_score = sum(2 for p in commercial_pats if p in titles_blob)
+    t_score = sum(2 for p in technical_pats if p in titles_blob)
+    b_score = sum(2 for p in business_pats if p in titles_blob)
+
+    # Solutions / Pre-Sales Engineers or technical founders are hybrid
+    if any(p in titles_blob for p in ["solutions engineer", "sales engineer", "solutions architect", "solution consultant", "forward deployed"]):
+        return "hybrid"
+    if c_score > 0 and t_score > 0 and abs(c_score - t_score) <= 2:
+        return "hybrid"
+    if c_score >= t_score and c_score >= b_score and c_score > 0:
+        return "commercial"
+    if t_score > c_score and t_score >= b_score and t_score > 0:
+        return "technical"
+    if b_score > 0:
+        return "business"
+    return "hybrid"
+
+
 def parse_resume_profile(filename: str, content: bytes) -> Dict[str, Any]:
     raw_text = extract_text_from_bytes(filename, content)
     cleaned_text = re.sub(r"[ \t]+", " ", raw_text)
@@ -356,23 +401,36 @@ def parse_resume_profile(filename: str, content: bytes) -> Dict[str, Any]:
             matched_keywords.extend(hits)
 
     past_titles = _extract_past_titles(cleaned_text)
-    past_titles_blob = " ".join(past_titles).lower()
+    recent_titles_blob = " ".join(past_titles[:3]).lower()
+    all_titles_blob = " ".join(past_titles).lower()
+    primary_persona = _detect_primary_persona(past_titles, low)
 
-    # Score candidate affinity across ALL 18 universal job families (title matches weighted 3x!)
+    # Score candidate affinity across ALL 19 universal job families
+    # Heavily weight recent past titles & require persona compatibility!
     track_scores: List[Tuple[str, int]] = []
     for tr in TRACK_DEFINITIONS:
+        tr_persona = tr.get("persona", "hybrid")
+        # Never auto-suggest pure hands-on engineering tracks to a Commercial/Channel/Sales leader (or vice versa)
+        if primary_persona == "commercial" and tr_persona == "technical":
+            continue
+        if primary_persona == "technical" and tr_persona == "commercial":
+            continue
+
         score = 0
         for kw in tr["keywords"]:
-            if re.search(rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])", past_titles_blob):
-                score += 4
-            elif re.search(rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])", low):
+            pat = rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])"
+            if re.search(pat, recent_titles_blob):
+                score += 8
+            elif re.search(pat, all_titles_blob):
+                score += 5
+            elif re.search(pat, low):
                 score += 1
-        if score > 0:
+        if score >= 3:
             track_scores.append((tr["id"], score))
 
     track_scores.sort(key=lambda x: -x[1])
-    # NO hardcoded GTM fallback! Only select tracks genuinely supported by THIS resume.
-    suggested_tracks = [tid for tid, _ in track_scores[:5]]
+    # Top 3-4 sharpest tracks for high-precision default targeting
+    suggested_tracks = [tid for tid, _ in track_scores[:4]]
 
     dynamic_terms = _extract_dynamic_terms(cleaned_text, sorted(set(matched_keywords)))
     years = _estimate_years_experience(cleaned_text)
@@ -391,6 +449,12 @@ def parse_resume_profile(filename: str, content: bytes) -> Dict[str, Any]:
         "mid": "Mid-Level",
         "entry": "Associate / Entry",
     }
+    persona_label_map = {
+        "commercial": "Commercial / Sales & Partnerships",
+        "technical": "Engineering & Technical",
+        "business": "Corporate & Operations",
+        "hybrid": "Technical & Commercial Hybrid",
+    }
     seniority_label = seniority_label_map.get(seniority_code, "Senior")
     top_skills_str = ", ".join(matched_skills[:3]) if matched_skills else ", ".join(dynamic_terms[:3]) or "their domain"
     hook = f"{seniority_label}-level professional with deep experience in {top_skills_str}"
@@ -408,6 +472,8 @@ def parse_resume_profile(filename: str, content: bytes) -> Dict[str, Any]:
         "seniority": seniority_code,
         "seniorityLabel": seniority_label,
         "seniorityScore": seniority_num,
+        "persona": primary_persona,
+        "personaLabel": persona_label_map.get(primary_persona, "Hybrid"),
         "skills": matched_skills,
         "pastTitles": past_titles,
         "dynamicTerms": dynamic_terms,

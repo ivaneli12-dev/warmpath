@@ -133,7 +133,7 @@ KNOWN_ATS_BOARDS: Dict[str, Tuple[str, str]] = {
     "pax8": ("greenhouse", "pax8"),
     "esentire": ("greenhouse", "esentire"),
     "tanium": ("greenhouse", "tanium"),
-    "proofpoint": ("greenhouse", "proofpoint"),
+    "proofpoint": ("workday", "proofpoint|wd5|ProofpointCareers"),
     "cyera": ("greenhouse", "cyera"),
     "chainguard": ("greenhouse", "chainguard"),
     "drata": ("ashby", "drata"),
@@ -146,7 +146,7 @@ KNOWN_ATS_BOARDS: Dict[str, Tuple[str, str]] = {
     "kaseya": ("greenhouse", "kaseya"),
     "sophos": ("greenhouse", "sophos"),
     "aryaka": ("greenhouse", "aryaka"),
-    "ringcentral": ("greenhouse", "ringcentral"),
+    "ringcentral": ("workday", "ringcentral|wd1|RingCentral_Careers"),
     "bandwidth": ("greenhouse", "bandwidth"),
     "telnyx": ("greenhouse", "telnyx"),
     "aircall": ("lever", "aircall"),
@@ -195,6 +195,17 @@ KNOWN_ATS_BOARDS: Dict[str, Tuple[str, str]] = {
     "roku": ("greenhouse", "roku"),
     "twitch": ("greenhouse", "twitch"),
     "vox media": ("greenhouse", "voxmedia"),
+    # AdTech, MarTech, Performance Marketing & Digital Media
+    "the trade desk": ("greenhouse", "thetradedesk"),
+    "applovin": ("greenhouse", "applovin"),
+    "iterable": ("greenhouse", "iterable"),
+    "6sense": ("greenhouse", "6sense"),
+    "pubmatic": ("greenhouse", "pubmatic"),
+    "liveramp": ("ashby", "liveramp"),
+    "zoominfo": ("greenhouse", "zoominfo"),
+    "stackadapt": ("greenhouse", "stackadapt"),
+    "apollo.io": ("greenhouse", "apolloio"),
+    "apollo": ("greenhouse", "apolloio"),
     # Fortune 500 & Enterprise Workday CXS Public JSON Endpoints (tenant|wd_cluster|site)
     # Tech, Cybersecurity & Telecom
     "crowdstrike": ("workday", "crowdstrike|wd5|crowdstrikecareers"),
@@ -864,6 +875,22 @@ def has_known_ats(company_key: str) -> Optional[str]:
 
 # Curated live industry packs for zero-CSV Resume-Only Mode (every company is a verified live ATS board!)
 COMPANY_PACK_SPECS: List[Dict[str, Any]] = [
+    {
+        "id": "adtech-media",
+        "label": "AdTech, MarTech & Digital Media",
+        "description": "The Trade Desk, AppLovin, LiveRamp, HubSpot, Klaviyo, Braze, 6sense, PubMatic, Reddit, Roku & more",
+        "companies": [
+            ("The Trade Desk", "the trade desk"), ("AppLovin", "applovin"), ("LiveRamp", "liveramp"),
+            ("PubMatic", "pubmatic"), ("StackAdapt", "stackadapt"), ("6sense", "6sense"),
+            ("ZoomInfo", "zoominfo"), ("Apollo.io", "apollo.io"), ("Iterable", "iterable"),
+            ("HubSpot", "hubspot"), ("Klaviyo", "klaviyo"), ("Braze", "braze"),
+            ("Amplitude", "amplitude"), ("Gong", "gong"), ("Clay", "clay"),
+            ("Reddit", "reddit"), ("Pinterest", "pinterest"), ("Roku", "roku"),
+            ("Vox Media", "vox media"), ("New York Times", "new york times"),
+            ("NBCUniversal", "nbcuniversal"), ("Spotify", "spotify"), ("Netflix", "netflix"),
+            ("Twitch", "twitch"), ("Adobe", "adobe"),
+        ],
+    },
     {
         "id": "cybersecurity",
         "label": "Cybersecurity, MSSP & Cloud Security",

@@ -76,7 +76,8 @@ SKILL_CATALOG: Dict[str, List[str]] = {
     "Revenue & Sales Operations": ["revops", "revenue operations", "sales operations", "sales ops", "commercial operations", "deal desk", "forecasting", "quote-to-cash", "gtm ops", "gtm automation", "gtm systems", "cpq"],
     "CRM & Business Systems": ["salesforce", "sfdc", "hubspot", "marketo", "pardot", "dynamics 365", "netsuite", "sap", "workday", "erp", "billing", "stripe", "zuora", "zendesk", "business systems"],
     "Demand Gen & Growth Marketing": ["demand gen", "demand generation", "pipeline generation", "abm", "account-based", "growth marketing", "field marketing", "lifecycle marketing", "email marketing", "product marketing", "pmm"],
-    "Paid Media, SEO & Ad Ops": ["paid search", "sem", "ppc", "google ads", "paid media", "paid social", "linkedin ads", "meta ads", "seo", "programmatic", "ad ops", "ad operations", "retail media", "performance marketing", "wordstream"],
+    "Performance Marketing & Lead Gen": ["performance marketing", "lead generation", "lead gen", "paid acquisition", "customer acquisition", "affiliate marketing", "cpl", "cpa", "roas", "digital advertising", "ad sales", "media sales", "agency sales", "publisher", "adtech", "martech", "media buying"],
+    "Paid Media, SEO & Ad Ops": ["paid search", "sem", "ppc", "google ads", "paid media", "paid social", "linkedin ads", "meta ads", "seo", "programmatic", "ad ops", "ad operations", "retail media", "wordstream"],
     "Brand, Content & Comms": ["brand marketing", "content marketing", "copywriting", "public relations", "communications", "social media", "events marketing", "editorial", "creative direction"],
     # Finance, People, Legal & Operations
     "Finance, FP&A & Accounting": ["fp&a", "financial modeling", "budgeting", "gaap", "accounting", "cpa", "audit", "tax", "accounts payable", "accounts receivable", "general ledger", "controller", "payroll", "quickbooks", "treasury", "m&a", "corporate finance"],
@@ -108,6 +109,120 @@ TRACK_DEFINITIONS: List[Dict[str, Any]] = [
     {"id": "legal-compliance", "label": "Legal, Contracts & Compliance", "group": "Business & Corporate", "persona": "business", "keywords": ["counsel", "attorney", "lawyer", "paralegal", "legal operations", "contracts manager", "compliance manager", "privacy counsel", "regulatory", "risk manager", "third-party risk", "grc"]},
     {"id": "healthcare-clinical", "label": "Healthcare & Clinical", "group": "Specialized", "persona": "business", "keywords": ["clinical", "medical", "healthcare", "nurse", "pharmacist", "biotech", "regulatory affairs", "patient"]},
 ]
+
+# Market / Industry Verticals for Industry-Fit alignment & dynamic pack recommendations
+INDUSTRY_VERTICALS: List[Dict[str, Any]] = [
+    {
+        "id": "adtech-marketing",
+        "label": "AdTech, MarTech & Performance Marketing",
+        "shortLabel": "AdTech / Marketing",
+        "packIds": ["adtech-media", "consumer-media", "enterprise-saas"],
+        "keywords": [
+            "adtech", "martech", "performance marketing", "lead generation", "lead gen",
+            "paid search", "paid media", "programmatic", "digital advertising", "media sales",
+            "ad sales", "retail media", "digital media", "affiliate marketing", "cpl", "cpa",
+            "roas", "dsp", "ssp", "ad network", "demand gen", "agency sales", "brand partnerships",
+            "wordstream", "valassis", "google ads", "meta ads", "seo", "sem", "ppc", "advertising",
+            "publisher", "digital solutions", "media technologies",
+        ],
+    },
+    {
+        "id": "cybersecurity",
+        "label": "Cybersecurity & MSSP",
+        "shortLabel": "Cybersecurity",
+        "packIds": ["cybersecurity", "telecom-channel", "enterprise-saas"],
+        "keywords": [
+            "cybersecurity", "mssp", "managed security", "soc-as-a-service", "edr", "xdr", "siem",
+            "infosec", "zero trust", "threat detection", "vulnerability", "nist", "penetration testing",
+            "crowdstrike", "palo alto", "sentinelone", "zscaler", "cloudflare", "endpoint security",
+            "cloud security", "grc", "third-party risk", "tprm", "identity security", "devsecops",
+        ],
+    },
+    {
+        "id": "telecom-it",
+        "label": "Telecom, UCaaS & Managed IT",
+        "shortLabel": "Telecom / Managed IT",
+        "packIds": ["telecom-channel", "cybersecurity", "enterprise-saas"],
+        "keywords": [
+            "telecom", "telecommunications", "ucaas", "ccaas", "voip", "sip", "contact center",
+            "sd-wan", "managed service provider", "msp", "dedicated fiber", "pots", "unified communications",
+            "ringcentral", "genesys", "five9", "telarus", "sandler partners", "avant", "appdirect",
+            "pax8", "tsd", "carrier", "broadband", "network resilience",
+        ],
+    },
+    {
+        "id": "fintech",
+        "label": "Fintech, Payments & Banking",
+        "shortLabel": "Fintech / Payments",
+        "packIds": ["finance-fintech", "enterprise-saas"],
+        "keywords": [
+            "fintech", "payments", "payment processing", "banking", "financial services",
+            "card issuing", "merchant acquiring", "lending", "credit", "wealth management",
+            "insurance", "insurtech", "crypto", "blockchain", "treasury", "capital markets",
+            "stripe", "plaid", "visa", "mastercard", "kyc", "aml", "underwriting", "brokerage",
+        ],
+    },
+    {
+        "id": "enterprise-saas",
+        "label": "Enterprise SaaS, Cloud & AI",
+        "shortLabel": "Enterprise SaaS / Cloud",
+        "packIds": ["enterprise-saas", "cybersecurity", "finance-fintech"],
+        "keywords": [
+            "saas", "b2b saas", "enterprise software", "cloud platform", "developer tools",
+            "devtools", "data platform", "observability", "crm", "erp", "workflow automation",
+            "ai platform", "llm", "generative ai", "salesforce", "hubspot", "snowflake",
+            "databricks", "servicenow", "workday", "cloud migration",
+        ],
+    },
+    {
+        "id": "healthcare",
+        "label": "Healthcare, Pharma & Biotech",
+        "shortLabel": "Healthcare / Biotech",
+        "packIds": ["healthcare-biotech", "enterprise-saas"],
+        "keywords": [
+            "healthcare", "healthtech", "health tech", "medtech", "pharma", "pharmaceutical",
+            "biotech", "clinical", "ehr", "emr", "hospital", "payer", "life sciences",
+            "medical device", "hipaa", "fda", "patient", "therapeutics",
+        ],
+    },
+    {
+        "id": "retail-ecommerce",
+        "label": "Retail, E-Commerce & Consumer",
+        "shortLabel": "Retail / E-Commerce",
+        "packIds": ["consumer-media", "adtech-media"],
+        "keywords": [
+            "retail", "e-commerce", "ecommerce", "cpg", "consumer goods", "direct-to-consumer",
+            "dtc", "omnichannel", "marketplace", "merchandising", "hospitality", "travel",
+            "restaurant", "point of sale", "consumer brand",
+        ],
+    },
+    {
+        "id": "industrial-hardware",
+        "label": "Aerospace, Robotics & Industrial",
+        "shortLabel": "Hardware / Industrial",
+        "packIds": ["aero-hardware", "enterprise-saas"],
+        "keywords": [
+            "aerospace", "defense", "robotics", "autonomous", "manufacturing", "semiconductor",
+            "hardware", "iot", "automotive", "supply chain", "logistics", "fleet", "construction",
+        ],
+    },
+]
+
+SUGGESTED_SKILLS_BY_TRACK: Dict[str, List[str]] = {
+    "sales-ae": ["SaaS", "Enterprise Sales", "B2B Sales", "Mid-Market Sales", "Outbound Sales", "MEDDPICC", "Account Executive", "Strategic Accounts", "Business Development", "Salesforce"],
+    "channel-partners": ["Channel Sales", "Partner Enablement", "Strategic Alliances", "MSP / MSSP", "Indirect Sales", "Ecosystem Partnerships", "Co-Selling", "Reseller Management", "TSD / VAR"],
+    "marketing-growth": ["Performance Marketing", "Lead Generation", "Demand Generation", "Paid Media", "AdTech", "MarTech", "Digital Media", "ABM", "Growth Marketing", "Media Sales"],
+    "customer-success": ["Account Management", "Customer Success", "Renewals", "Expansion", "Executive Advisory", "QBR / EBR", "Client Retention", "Onboarding"],
+    "solutions-se": ["Solutions Architecture", "Pre-Sales", "Technical Discovery", "RFP / POC", "Cloud Migrations", "Security Scoping", "Sales Engineering"],
+    "revops-gtm": ["RevOps", "Sales Operations", "GTM Systems", "Salesforce", "HubSpot", "Deal Desk", "Forecasting", "Sales Enablement"],
+    "software-eng": ["Python", "TypeScript", "React", "AWS", "System Design", "Microservices", "REST APIs", "Kubernetes", "PostgreSQL"],
+    "cloud-devops-it": ["AWS", "Azure", "GCP", "Kubernetes", "Terraform", "CI/CD", "Zero Trust", "SIEM / SOC", "Linux"],
+    "data-analytics": ["SQL", "Python", "Snowflake", "BigQuery", "dbt", "Tableau", "Looker", "Analytics Engineering"],
+    "ai-ml-ops": ["LLM", "AI Agents", "RAG", "Python", "Prompt Engineering", "AI Automation", "Applied AI"],
+    "product-mgmt": ["Product Strategy", "Roadmapping", "A/B Testing", "Cross-Functional Leadership", "Agile", "B2B SaaS", "SQL"],
+    "finance-acct": ["FP&A", "Financial Modeling", "Budgeting", "SaaS Metrics", "GAAP", "NetSuite", "Strategic Finance"],
+    "people-hr": ["Talent Acquisition", "Full-Cycle Recruiting", "Executive Search", "HRBP", "People Operations", "Compensation"],
+}
 
 SENIORITY_LEVELS = [
     ("exec", 5, ["vp", "vice president", "svp", "evp", "chief", "cxo", "cro", "cmo", "cto", "cfo", "coo", "president", "head of"]),
@@ -387,6 +502,75 @@ def _detect_primary_persona(past_titles: List[str], low_text: str) -> str:
     return "hybrid"
 
 
+def _detect_industries(low_text: str) -> Tuple[List[Dict[str, Any]], List[str]]:
+    """Detect the candidate's real-world industry/market verticals from their resume."""
+    scored: List[Dict[str, Any]] = []
+    for vert in INDUSTRY_VERTICALS:
+        hits: List[str] = []
+        for kw in vert["keywords"]:
+            if re.search(rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])", low_text):
+                hits.append(kw)
+        if len(hits) >= 2 or (len(hits) == 1 and len(hits[0]) >= 7):
+            scored.append({
+                "id": vert["id"],
+                "label": vert["label"],
+                "shortLabel": vert["shortLabel"],
+                "packIds": vert["packIds"],
+                "score": len(hits),
+                "hits": hits[:5],
+            })
+    scored.sort(key=lambda x: -x["score"])
+    top = scored[:4]
+
+    rec_packs: List[str] = []
+    for item in top:
+        for pid in item["packIds"]:
+            if pid not in rec_packs:
+                rec_packs.append(pid)
+    return top, rec_packs
+
+
+def _build_suggested_skills(
+    suggested_tracks: List[str],
+    detected_industries: List[Dict[str, Any]],
+    existing_skills: List[str],
+    dynamic_terms: List[str],
+) -> List[str]:
+    """Curate clickable '+ Suggested skills' tailored to the user's tracks & industries."""
+    existing_low = {s.lower() for s in existing_skills} | {t.lower() for t in dynamic_terms[:12]}
+    pool: List[str] = []
+    for tid in suggested_tracks[:3]:
+        pool.extend(SUGGESTED_SKILLS_BY_TRACK.get(tid, []))
+
+    industry_extras: Dict[str, List[str]] = {
+        "adtech-marketing": ["Performance Marketing", "Lead Generation", "AdTech", "Digital Media", "Paid Media", "Agency Sales"],
+        "cybersecurity": ["Cybersecurity", "MSSP", "Zero Trust", "Cloud Security", "SOC / SIEM", "EDR / XDR"],
+        "telecom-it": ["UCaaS", "CCaaS", "Managed IT", "SD-WAN", "Channel Partnerships", "Telecom"],
+        "fintech": ["Fintech", "Payments", "Financial Services", "Enterprise SaaS", "Risk & Compliance"],
+        "enterprise-saas": ["SaaS", "Enterprise Sales", "Cloud Platform", "AI / Automation", "Salesforce"],
+        "healthcare": ["Healthcare", "HealthTech", "HIPAA", "Life Sciences", "Enterprise Sales"],
+        "retail-ecommerce": ["Retail Media", "E-Commerce", "CPG", "Omnichannel", "Brand Partnerships"],
+        "industrial-hardware": ["Robotics", "IoT", "Supply Chain", "Enterprise Hardware", "Manufacturing"],
+    }
+    for ind in detected_industries[:2]:
+        pool.extend(industry_extras.get(ind["id"], []))
+
+    if not pool:
+        pool = ["SaaS", "Enterprise Sales", "Strategic Partnerships", "Account Management", "Product Strategy", "Data Analytics", "AI Automation", "Program Management"]
+
+    out: List[str] = []
+    seen = set()
+    for s in pool:
+        low = s.lower()
+        if low in seen or any(low == ex or (len(low) >= 4 and low in ex) for ex in existing_low):
+            continue
+        seen.add(low)
+        out.append(s)
+        if len(out) >= 10:
+            break
+    return out
+
+
 def parse_resume_profile(filename: str, content: bytes) -> Dict[str, Any]:
     raw_text = extract_text_from_bytes(filename, content)
     cleaned_text = re.sub(r"[ \t]+", " ", raw_text)
@@ -434,6 +618,8 @@ def parse_resume_profile(filename: str, content: bytes) -> Dict[str, Any]:
     suggested_tracks = [tid for tid, _ in track_scores[:4]]
 
     dynamic_terms = _extract_dynamic_terms(cleaned_text, sorted(set(matched_keywords)))
+    detected_industries, recommended_pack_ids = _detect_industries(low)
+    suggested_skills = _build_suggested_skills(suggested_tracks, detected_industries, matched_skills, dynamic_terms)
     years = _estimate_years_experience(cleaned_text)
     seniority_code, seniority_num = _detect_seniority(cleaned_text, years)
     name = _detect_name(cleaned_text)
@@ -481,6 +667,9 @@ def parse_resume_profile(filename: str, content: bytes) -> Dict[str, Any]:
         "matchedKeywords": sorted(set(matched_keywords)),
         "certifications": certifications,
         "suggestedTracks": suggested_tracks,
+        "detectedIndustries": detected_industries,
+        "recommendedPackIds": recommended_pack_ids,
+        "suggestedSkills": suggested_skills,
         "hook": hook,
         "rawText": cleaned_text,
         "charCount": len(cleaned_text),

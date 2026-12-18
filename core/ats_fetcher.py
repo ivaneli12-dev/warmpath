@@ -1,11 +1,19 @@
 """Async multi-ATS live job fetcher with 12-hour SQLite caching.
 
-Supports direct, real-time JSON APIs for:
-- Greenhouse (boards-api.greenhouse.io)
-- Ashby (api.ashbyhq.com)
-- Lever (api.lever.co)
-- SmartRecruiters (api.smartrecruiters.com)
-- Rippling ATS (ats.rippling.com)
+Supports 10 direct, free, real-time public JSON APIs:
+1. Greenhouse (boards-api.greenhouse.io)
+2. Ashby (api.ashbyhq.com)
+3. Lever (api.lever.co)
+4. SmartRecruiters (api.smartrecruiters.com)
+5. Rippling ATS (api.rippling.com)
+6. Workday Public CXS (myworkdayjobs.com/wday/cxs)
+7. Workable (apply.workable.com/api/v3)
+8. BambooHR (*.bamboohr.com/careers/list)
+9. BreezyHR (*.breezy.hr/json)
+10. Recruitee (*.recruitee.com/api/offers/)
+
+Plus optional Serper.dev fallback (only when SERPER_API_KEY is provided; $0 when unset)
+to discover jobs on custom non-ATS company /careers pages.
 
 Returns exact direct individual job-description URLs + full JD plain text
 so the qualification engine can score against real requirements.
@@ -14,6 +22,7 @@ so the qualification engine can score against real requirements.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import html
 import os
 import re
@@ -77,7 +86,6 @@ KNOWN_ATS_BOARDS: Dict[str, Tuple[str, str]] = {
     "gong": ("greenhouse", "gong"),
     "amplitude": ("greenhouse", "amplitude"),
     "braze": ("greenhouse", "braze"),
-    "datadog": ("greenhouse", "datadog"),
     "notion": ("ashby", "notion"),
     "ramp": ("ashby", "ramp"),
     "linear": ("ashby", "linear"),
@@ -144,16 +152,30 @@ KNOWN_ATS_BOARDS: Dict[str, Tuple[str, str]] = {
     "aircall": ("lever", "aircall"),
     "five9": ("greenhouse", "five9"),
     "zoom": ("greenhouse", "zoom"),
+    # Verified live BambooHR boards
+    "telarus": ("bamboohr", "telarus"),
+    # Verified live Workday CXS public JSON endpoints (tenant|wd_cluster|site)
+    "crowdstrike": ("workday", "crowdstrike|wd5|crowdstrikecareers"),
+    "salesforce": ("workday", "salesforce|wd12|External_Career_Site"),
+    "genesys": ("workday", "genesys|wd1|Genesys"),
+    "cisco": ("workday", "cisco|wd5|Cisco_Careers"),
+    "gartner": ("workday", "gartner|wd5|EXT"),
+    "analog devices": ("workday", "analogdevices|wd1|External"),
+    "target": ("workday", "target|wd5|targetcareers"),
+    "nvidia": ("workday", "nvidia|wd5|NVIDIAExternalCareerSite"),
+    "adobe": ("workday", "adobe|wd5|external_experienced"),
+    "workday": ("workday", "workday|wd5|Workday"),
+    "hpe": ("workday", "hpe|wd5|Jobsathpe"),
+    "hewlett packard enterprise": ("workday", "hpe|wd5|Jobsathpe"),
+    "hp": ("workday", "hp|wd5|ExternalCareerSite"),
+    "autodesk": ("workday", "autodesk|wd1|Ext"),
 }
 
-# Companies known to run gated/custom portals (Workday/Eightfold/custom auth)
+# Companies known to run gated/custom portals (Eightfold/custom auth/non-public API)
 KNOWN_PORTAL_URLS: Dict[str, str] = {
-    "crowdstrike": "https://crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers",
     "palo alto networks": "https://jobs.paloaltonetworks.com/en/jobs/",
     "zscaler": "https://www.zscaler.com/careers",
-    "cisco": "https://jobs.cisco.com/",
     "fortinet": "https://www.fortinet.com/corporate/careers",
-    "genesys": "https://genesys.wd1.myworkdayjobs.com/Genesys",
     "8x8": "https://www.8x8.com/about/careers",
     "vonage": "https://www.vonage.com/about-us/careers/",
     "cdw": "https://www.cdwjobs.com/",
@@ -161,19 +183,15 @@ KNOWN_PORTAL_URLS: Dict[str, str] = {
     "presidio": "https://www.presidio.com/careers/",
     "dataprise": "https://www.dataprise.com/about/careers/",
     "sandler partners": "https://www.sandlerpartners.com/careers/",
-    "telarus": "https://www.telarus.com/careers/",
     "avant": "https://goavant.net/careers/",
     "td synnex": "https://careers.tdsynnex.com/",
     "ingram micro": "https://www.ingrammicro.com/en-us/company/careers",
     "intuit": "https://jobs.intuit.com/search-jobs",
     "google": "https://www.google.com/about/careers/applications/jobs/results/",
     "amazon": "https://www.amazon.jobs/en/",
-    "salesforce": "https://careers.salesforce.com/en/jobs/",
     "meta": "https://www.metacareers.com/jobs",
-    "gartner": "https://jobs.gartner.com/jobs/",
     "hearst newspapers": "https://careers.hearst.com/",
     "chewy": "https://careers.chewy.com/us/en",
-    "target": "https://corporate.target.com/careers",
     "bd": "https://jobs.bd.com/",
     "intuitive surgical": "https://careers.intuitive.com/",
     "johnson & johnson": "https://www.careers.jnj.com/en/jobs/",
@@ -183,9 +201,7 @@ KNOWN_PORTAL_URLS: Dict[str, str] = {
     "7 eleven": "https://careers.7-eleven.com/",
     "opentext": "https://careers.opentext.com/us/en",
     "comcast advertising / effectv": "https://jobs.comcast.com/",
-    "autodesk": "https://autodesk.wd1.myworkdayjobs.com/Ext",
     "rivian": "https://careers.rivian.com/",
-    "analog devices": "https://analogdevices.wd1.myworkdayjobs.com/External",
     "the clorox": "https://clorox.wd5.myworkdayjobs.com/Clorox_Careers",
     "clorox": "https://clorox.wd5.myworkdayjobs.com/Clorox_Careers",
     "accenture": "https://www.accenture.com/us-en/careers/jobsearch",
@@ -193,6 +209,18 @@ KNOWN_PORTAL_URLS: Dict[str, str] = {
     "citizens": "https://jobs.citizensbank.com/",
     "henkel": "https://www.henkel.com/careers/jobs-and-application",
 }
+
+# Polite Workday rate-limit protection (avoids shared CDN 429s)
+_WORKDAY_LOCKS: Dict[int, asyncio.Semaphore] = {}
+
+
+def _get_workday_sem() -> asyncio.Semaphore:
+    loop_id = id(asyncio.get_running_loop())
+    sem = _WORKDAY_LOCKS.get(loop_id)
+    if sem is None:
+        sem = asyncio.Semaphore(1)
+        _WORKDAY_LOCKS[loop_id] = sem
+    return sem
 
 
 def _build_ssl_context() -> ssl.SSLContext:
@@ -222,7 +250,42 @@ def _slug_candidates(company_name: str, company_key: str) -> List[str]:
     return cands[:4]
 
 
-async def _fetch_greenhouse(session: aiohttp.ClientSession, slug: str) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
+def _extract_search_terms(role_hints: Optional[List[str]]) -> List[str]:
+    """Turn candidate past titles into 2 distinct, high-signal Workday/Serper search queries."""
+    if not role_hints:
+        return []
+    stop = {
+        "senior", "sr", "jr", "junior", "lead", "principal", "staff", "head",
+        "vp", "vice", "president", "director", "manager", "associate", "of",
+        "and", "the", "for", "at", "in", "global", "regional", "enterprise",
+        "executive", "specialist", "coordinator", "analyst", "partner",
+    }
+    terms: List[str] = []
+    used_roots = set()
+    for raw in role_hints:
+        cleaned = re.sub(r"[^a-zA-Z0-9\s/-]+", " ", str(raw or "")).strip()
+        if not cleaned:
+            continue
+        # Split compound titles like "Senior Channel Manager / Technology Advisor"
+        segments = [s.strip() for s in re.split(r"[/|]", cleaned) if s.strip()]
+        for seg in segments:
+            words = [w for w in seg.split() if len(w) >= 2]
+            meaningful = [w for w in words if w.lower() not in stop]
+            if not meaningful:
+                continue
+            key_word = meaningful[0].lower()
+            if key_word in used_roots:
+                continue
+            used_roots.add(key_word)
+            # Crisp 1-2 word search term maximizes Workday recall
+            phrase = " ".join(meaningful[:2]) if len(meaningful) >= 2 else meaningful[0]
+            terms.append(phrase)
+            if len(terms) >= 2:
+                return terms
+    return terms[:2]
+
+
+async def _fetch_greenhouse(session: aiohttp.ClientSession, slug: str, **_kwargs: Any) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
     url = f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true"
     try:
         async with session.get(url, timeout=aiohttp.ClientTimeout(total=12)) as resp:
@@ -257,7 +320,7 @@ async def _fetch_greenhouse(session: aiohttp.ClientSession, slug: str) -> Option
         return None
 
 
-async def _fetch_ashby(session: aiohttp.ClientSession, slug: str) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
+async def _fetch_ashby(session: aiohttp.ClientSession, slug: str, **_kwargs: Any) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
     url = f"https://api.ashbyhq.com/posting-api/job-board/{slug}"
     try:
         async with session.get(url, timeout=aiohttp.ClientTimeout(total=12)) as resp:
@@ -291,7 +354,7 @@ async def _fetch_ashby(session: aiohttp.ClientSession, slug: str) -> Optional[Tu
         return None
 
 
-async def _fetch_lever(session: aiohttp.ClientSession, slug: str) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
+async def _fetch_lever(session: aiohttp.ClientSession, slug: str, **_kwargs: Any) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
     url = f"https://api.lever.co/v0/postings/{slug}?mode=json"
     try:
         async with session.get(url, timeout=aiohttp.ClientTimeout(total=12)) as resp:
@@ -328,7 +391,7 @@ async def _fetch_lever(session: aiohttp.ClientSession, slug: str) -> Optional[Tu
         return None
 
 
-async def _fetch_smartrecruiters(session: aiohttp.ClientSession, slug: str) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
+async def _fetch_smartrecruiters(session: aiohttp.ClientSession, slug: str, **_kwargs: Any) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
     url = f"https://api.smartrecruiters.com/v1/companies/{slug}/postings?limit=100"
     try:
         async with session.get(url, timeout=aiohttp.ClientTimeout(total=12)) as resp:
@@ -364,7 +427,7 @@ async def _fetch_smartrecruiters(session: aiohttp.ClientSession, slug: str) -> O
         return None
 
 
-async def _fetch_rippling(session: aiohttp.ClientSession, slug: str) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
+async def _fetch_rippling(session: aiohttp.ClientSession, slug: str, **_kwargs: Any) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
     url = f"https://api.rippling.com/platform/api/ats/v1/board/{slug}/jobs"
     try:
         async with session.get(url, timeout=aiohttp.ClientTimeout(total=12)) as resp:
@@ -399,12 +462,317 @@ async def _fetch_rippling(session: aiohttp.ClientSession, slug: str) -> Optional
         return None
 
 
+async def _fetch_workday(
+    session: aiohttp.ClientSession,
+    slug: str,
+    role_hints: Optional[List[str]] = None,
+    **_kwargs: Any,
+) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
+    """Fetch jobs from Workday's public CXS JSON endpoint (free, no key).
+
+    slug format: "tenant|wd_cluster|site" e.g. "crowdstrike|wd5|crowdstrikecareers"
+    Uses polite concurrency gating + candidate-targeted searchText queries on large
+    enterprise boards so the most relevant roles are retrieved quickly without 429s.
+    """
+    parts = slug.split("|")
+    if len(parts) != 3:
+        return None
+    tenant, wd, site = parts
+    api_url = f"https://{tenant}.{wd}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs"
+    board_url = f"https://{tenant}.{wd}.myworkdayjobs.com/{site}"
+
+    search_terms = _extract_search_terms(role_hints)
+    # Run up to 2 targeted searches (if available) + 1 general sweep (max 3 polite calls)
+    queries: List[str] = list(search_terms[:2])
+    queries.append("")
+
+    seen_paths = set()
+    jobs: List[Dict[str, Any]] = []
+    any_ok = False
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+
+    sem = _get_workday_sem()
+    try:
+        async with sem:
+            for idx, q in enumerate(queries):
+                if idx > 0:
+                    await asyncio.sleep(0.35)
+                payload = {"appliedFacets": {}, "limit": 20, "offset": 0, "searchText": q}
+                async with session.post(api_url, json=payload, headers=headers, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                    if resp.status == 429:
+                        # Stop politely if Workday CDN rate-limits this IP
+                        break
+                    if resp.status != 200:
+                        if not any_ok:
+                            return None
+                        continue
+                    data = await resp.json(content_type=None)
+                    if not isinstance(data, dict):
+                        continue
+                    any_ok = True
+                    postings = data.get("jobPostings") or []
+                    total = int(data.get("total") or 0)
+                    for p in postings:
+                        title = (p.get("title") or "").strip()
+                        ext_path = (p.get("externalPath") or "").strip()
+                        if not title or not ext_path or ext_path in seen_paths:
+                            continue
+                        seen_paths.add(ext_path)
+                        job_url = f"https://{tenant}.{wd}.myworkdayjobs.com/en-US/{site}{ext_path}"
+                        loc = (p.get("locationsText") or "").strip() or "United States"
+                        bullets = p.get("bulletFields") or []
+                        req_id = bullets[0] if bullets else ""
+                        posted = (p.get("postedOn") or "").strip()
+                        desc_bits = [title, f"Location: {loc}."]
+                        if q:
+                            desc_bits.append(f"Matched search domain: {q}.")
+                        if posted:
+                            desc_bits.append(f"Posted: {posted}.")
+                        if req_id:
+                            desc_bits.append(f"Req ID: {req_id}.")
+                        jobs.append({
+                            "id": f"wd-{tenant}-{hashlib.md5(ext_path.encode()).hexdigest()[:10]}",
+                            "title": title,
+                            "url": job_url,
+                            "location": loc,
+                            "department": "",
+                            "description": " ".join(desc_bits),
+                            "atsType": "workday",
+                        })
+                    # If the entire board is small (<= 20 jobs), no need for extra queries
+                    if q == "" and total <= 20:
+                        break
+        if not any_ok:
+            return None
+        return board_url, jobs
+    except Exception:
+        return None
+
+
+async def _fetch_workable(session: aiohttp.ClientSession, slug: str, **_kwargs: Any) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
+    url = f"https://apply.workable.com/api/v3/accounts/{slug}/jobs"
+    payload = {"query": "", "location": [], "department": [], "worktype": [], "remote": []}
+    try:
+        async with session.post(
+            url,
+            json=payload,
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+            timeout=aiohttp.ClientTimeout(total=10),
+        ) as resp:
+            if resp.status != 200:
+                return None
+            data = await resp.json(content_type=None)
+            raw_jobs = data.get("results") if isinstance(data, dict) else None
+            if not isinstance(raw_jobs, list):
+                return None
+            jobs: List[Dict[str, Any]] = []
+            for j in raw_jobs:
+                title = (j.get("title") or "").strip()
+                shortcode = (j.get("shortcode") or "").strip()
+                if not title or not shortcode:
+                    continue
+                loc_obj = j.get("location") or {}
+                loc_parts = [loc_obj.get("city"), loc_obj.get("region"), loc_obj.get("country")]
+                loc = ", ".join(p for p in loc_parts if p)
+                if j.get("remote") and "remote" not in loc.lower():
+                    loc = f"{loc} (Remote)".strip(" ,")
+                dept_list = j.get("department") or []
+                dept = dept_list[0] if isinstance(dept_list, list) and dept_list else str(dept_list or "")
+                jobs.append({
+                    "id": f"wb-{slug}-{shortcode}",
+                    "title": title,
+                    "url": f"https://apply.workable.com/{slug}/j/{shortcode}/",
+                    "location": loc or "United States",
+                    "department": dept,
+                    "description": f"{title}. Department: {dept}. Location: {loc}.",
+                    "atsType": "workable",
+                })
+            return f"https://apply.workable.com/{slug}/", jobs
+    except Exception:
+        return None
+
+
+async def _fetch_bamboohr(session: aiohttp.ClientSession, slug: str, **_kwargs: Any) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
+    url = f"https://{slug}.bamboohr.com/careers/list"
+    try:
+        async with session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+            if resp.status != 200:
+                return None
+            # BambooHR returns HTML 200 for nonexistent subdomains — strictly verify JSON!
+            ctype = (resp.headers.get("Content-Type") or "").lower()
+            if "json" not in ctype:
+                return None
+            data = await resp.json(content_type=None)
+            raw_jobs = data.get("result") if isinstance(data, dict) else None
+            if not isinstance(raw_jobs, list):
+                return None
+            jobs: List[Dict[str, Any]] = []
+            for j in raw_jobs:
+                title = (j.get("jobOpeningName") or "").strip()
+                jid = j.get("id")
+                if not title or not jid:
+                    continue
+                loc_obj = j.get("location") or {}
+                loc_parts = [loc_obj.get("city"), loc_obj.get("state")]
+                loc = ", ".join(p for p in loc_parts if p)
+                if j.get("isRemote") and "remote" not in loc.lower():
+                    loc = f"{loc} (Remote)".strip(" ,")
+                dept = (j.get("departmentLabel") or "").strip()
+                jobs.append({
+                    "id": f"bhr-{slug}-{jid}",
+                    "title": title,
+                    "url": f"https://{slug}.bamboohr.com/careers/{jid}",
+                    "location": loc or "United States",
+                    "department": dept,
+                    "description": f"{title}. Department: {dept}. Location: {loc}.",
+                    "atsType": "bamboohr",
+                })
+            return f"https://{slug}.bamboohr.com/careers", jobs
+    except Exception:
+        return None
+
+
+async def _fetch_breezyhr(session: aiohttp.ClientSession, slug: str, **_kwargs: Any) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
+    url = f"https://{slug}.breezy.hr/json"
+    try:
+        async with session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+            if resp.status != 200:
+                return None
+            ctype = (resp.headers.get("Content-Type") or "").lower()
+            if "json" not in ctype:
+                return None
+            raw_jobs = await resp.json(content_type=None)
+            if not isinstance(raw_jobs, list):
+                return None
+            jobs: List[Dict[str, Any]] = []
+            for j in raw_jobs:
+                title = (j.get("name") or "").strip()
+                job_url = (j.get("url") or "").strip()
+                if not title or not job_url:
+                    continue
+                loc_obj = j.get("location") or {}
+                loc = (loc_obj.get("name") or "").strip() if isinstance(loc_obj, dict) else ""
+                if isinstance(loc_obj, dict) and loc_obj.get("is_remote") and "remote" not in loc.lower():
+                    loc = f"{loc} (Remote)".strip(" ,")
+                dept = (j.get("department") or "").strip()
+                jobs.append({
+                    "id": f"bzy-{slug}-{j.get('id') or len(jobs)}",
+                    "title": title,
+                    "url": job_url,
+                    "location": loc or "United States",
+                    "department": dept,
+                    "description": f"{title}. Department: {dept}. Location: {loc}.",
+                    "atsType": "breezyhr",
+                })
+            return f"https://{slug}.breezy.hr/", jobs
+    except Exception:
+        return None
+
+
+async def _fetch_recruitee(session: aiohttp.ClientSession, slug: str, **_kwargs: Any) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
+    url = f"https://{slug}.recruitee.com/api/offers/"
+    try:
+        async with session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+            if resp.status != 200:
+                return None
+            ctype = (resp.headers.get("Content-Type") or "").lower()
+            if "json" not in ctype:
+                return None
+            data = await resp.json(content_type=None)
+            raw_jobs = data.get("offers") if isinstance(data, dict) else None
+            if not isinstance(raw_jobs, list):
+                return None
+            jobs: List[Dict[str, Any]] = []
+            for j in raw_jobs:
+                title = (j.get("title") or "").strip()
+                job_url = (j.get("careers_url") or "").strip()
+                if not title or not job_url:
+                    continue
+                loc = (j.get("location") or "").strip()
+                if j.get("remote") and "remote" not in loc.lower():
+                    loc = f"{loc} (Remote)".strip(" ,")
+                dept = (j.get("department") or "").strip()
+                desc = strip_html(j.get("description") or "")[:4500]
+                jobs.append({
+                    "id": f"rec-{slug}-{j.get('id') or len(jobs)}",
+                    "title": title,
+                    "url": job_url,
+                    "location": loc or "United States",
+                    "department": dept,
+                    "description": desc or f"{title}. Department: {dept}. Location: {loc}.",
+                    "atsType": "recruitee",
+                })
+            return f"https://{slug}.recruitee.com/", jobs
+    except Exception:
+        return None
+
+
+async def _fetch_via_serper(
+    session: aiohttp.ClientSession,
+    company_name: str,
+    serper_api_key: str,
+    role_hints: Optional[List[str]] = None,
+) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
+    """Optional web-careers search via Serper.dev (only called if API key is provided)."""
+    if not serper_api_key:
+        return None
+    terms = _extract_search_terms(role_hints)
+    hint_q = " OR ".join(f'"{t}"' for t in terms[:2]) if terms else "careers OR jobs"
+    query = f'"{company_name}" (careers OR jobs OR apply) ({hint_q})'
+    try:
+        async with session.post(
+            "https://google.serper.dev/search",
+            headers={"X-API-KEY": serper_api_key, "Content-Type": "application/json"},
+            json={"q": query, "num": 10},
+            timeout=aiohttp.ClientTimeout(total=10),
+        ) as resp:
+            if resp.status != 200:
+                return None
+            data = await resp.json(content_type=None)
+            organic = data.get("organic") or []
+            if not isinstance(organic, list) or not organic:
+                return None
+            jobs: List[Dict[str, Any]] = []
+            # Skip generic aggregator spam so links point to real company career pages / job posts
+            skip_domains = ("indeed.com", "glassdoor.com", "ziprecruiter.com", "simplyhired.com", "salary.com", "comparably.com", "linkedin.com/in/")
+            for item in organic:
+                link = (item.get("link") or "").strip()
+                raw_title = (item.get("title") or "").strip()
+                snippet = (item.get("snippet") or "").strip()
+                if not link or not raw_title:
+                    continue
+                low_link = link.lower()
+                if any(d in low_link for d in skip_domains):
+                    continue
+                # Clean company suffix from search title
+                clean_title = re.split(r"\s+[-|–—]\s+", raw_title)[0].strip() or raw_title
+                jobs.append({
+                    "id": f"web-{hashlib.md5(link.encode()).hexdigest()[:10]}",
+                    "title": clean_title,
+                    "url": link,
+                    "location": "United States",
+                    "department": "",
+                    "description": f"{raw_title}. {snippet}",
+                    "atsType": "web_careers",
+                })
+            if not jobs:
+                return None
+            return jobs[0]["url"], jobs
+    except Exception:
+        return None
+
+
 FETCHERS = {
     "greenhouse": _fetch_greenhouse,
     "ashby": _fetch_ashby,
     "lever": _fetch_lever,
     "smartrecruiters": _fetch_smartrecruiters,
     "rippling": _fetch_rippling,
+    "workday": _fetch_workday,
+    "workable": _fetch_workable,
+    "bamboohr": _fetch_bamboohr,
+    "breezyhr": _fetch_breezyhr,
+    "recruitee": _fetch_recruitee,
 }
 
 
@@ -419,20 +787,35 @@ async def fetch_company_jobs(
     company_key: str,
     company_name: str,
     force_refresh: bool = False,
+    serper_api_key: str = "",
+    role_hints: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
+    known = KNOWN_ATS_BOARDS.get(company_key)
+    # Workday queries are tailored to role_hints, so namespace cache per search profile
+    cache_key = company_key
+    if known and known[0] == "workday":
+        terms = _extract_search_terms(role_hints)
+        if terms:
+            sig = hashlib.md5("|".join(t.lower() for t in terms).encode()).hexdigest()[:8]
+            cache_key = f"{company_key}::wd::{sig}"
+    elif serper_api_key and not known:
+        terms = _extract_search_terms(role_hints)
+        sig = hashlib.md5("|".join(t.lower() for t in terms).encode()).hexdigest()[:8] if terms else "gen"
+        cache_key = f"{company_key}::web::{sig}"
+
     if not force_refresh:
-        cached = cache.get_company_jobs(company_key)
+        cached = cache.get_company_jobs(cache_key)
         if cached is not None:
+            cached["companyKey"] = company_key
             return cached
 
-    # 1. Try curated known ATS board first
-    known = KNOWN_ATS_BOARDS.get(company_key)
+    # 1. Try curated known ATS board first (includes all 10 engines + verified Workday CXS)
     if known:
         ats_type, slug = known
-        result = await FETCHERS[ats_type](session, slug)
+        result = await FETCHERS[ats_type](session, slug, role_hints=role_hints)
         if result is not None:
             board_url, jobs = result
-            cache.set_company_jobs(company_key, company_name, ats_type, slug, board_url, "ok", jobs)
+            cache.set_company_jobs(cache_key, company_name, ats_type, slug, board_url, "ok", jobs)
             return {
                 "companyKey": company_key,
                 "companyName": company_name,
@@ -443,11 +826,40 @@ async def fetch_company_jobs(
                 "jobs": jobs,
                 "cached": False,
             }
+        # If Workday returned None (e.g. temporary 429 rate-limit), fall back gracefully to direct portal link without caching empty
+        if ats_type == "workday":
+            parts = slug.split("|")
+            portal_url = f"https://{parts[0]}.{parts[1]}.myworkdayjobs.com/{parts[2]}" if len(parts) == 3 else ""
+            return {
+                "companyKey": company_key,
+                "companyName": company_name,
+                "atsType": "gated_portal",
+                "boardSlug": None,
+                "boardUrl": portal_url,
+                "status": "gated",
+                "jobs": [],
+                "cached": False,
+            }
 
-    # 2. If known gated portal (Workday/Eightfold/Custom), return transparent status without hammering random slugs
+    # 2. If known custom/gated portal, try optional Serper fallback first (if key provided), else return direct careers link
     if company_key in KNOWN_PORTAL_URLS:
+        if serper_api_key:
+            serper_res = await _fetch_via_serper(session, company_name, serper_api_key, role_hints=role_hints)
+            if serper_res is not None:
+                board_url, jobs = serper_res
+                cache.set_company_jobs(cache_key, company_name, "web_careers", None, board_url, "ok", jobs)
+                return {
+                    "companyKey": company_key,
+                    "companyName": company_name,
+                    "atsType": "web_careers",
+                    "boardSlug": None,
+                    "boardUrl": board_url,
+                    "status": "ok",
+                    "jobs": jobs,
+                    "cached": False,
+                }
         portal_url = KNOWN_PORTAL_URLS[company_key]
-        cache.set_company_jobs(company_key, company_name, "gated_portal", None, portal_url, "gated", [])
+        cache.set_company_jobs(cache_key, company_name, "gated_portal", None, portal_url, "gated", [])
         return {
             "companyKey": company_key,
             "companyName": company_name,
@@ -459,17 +871,19 @@ async def fetch_company_jobs(
             "cached": False,
         }
 
-    # 3. Auto-discover public ATS board via lightweight concurrent slug probing
+    # 3. Auto-discover public ATS board across 8 free public JSON engines (never blindly probes Workday)
     slugs = _slug_candidates(company_name, company_key)
-    probe_order = ["greenhouse", "ashby", "lever", "smartrecruiters"]
-    for slug in slugs[:3]:
-        tasks = [FETCHERS[ats](session, slug) for ats in probe_order]
+    primary_probe = ["greenhouse", "ashby", "lever", "smartrecruiters"]
+    secondary_probe = ["workable", "bamboohr", "breezyhr", "recruitee"]
+
+    for slug in slugs[:2]:
+        tasks = [FETCHERS[ats](session, slug) for ats in primary_probe]
         outcomes = await asyncio.gather(*tasks, return_exceptions=True)
-        for ats, res in zip(probe_order, outcomes):
+        for ats, res in zip(primary_probe, outcomes):
             if isinstance(res, tuple):
                 board_url, jobs = res
                 if len(jobs) > 0:
-                    cache.set_company_jobs(company_key, company_name, ats, slug, board_url, "ok", jobs)
+                    cache.set_company_jobs(cache_key, company_name, ats, slug, board_url, "ok", jobs)
                     return {
                         "companyKey": company_key,
                         "companyName": company_name,
@@ -481,9 +895,46 @@ async def fetch_company_jobs(
                         "cached": False,
                     }
 
+    # Second wave: SMB / mid-market ATS engines (Workable, BambooHR, BreezyHR, Recruitee)
+    for slug in slugs[:2]:
+        tasks = [FETCHERS[ats](session, slug) for ats in secondary_probe]
+        outcomes = await asyncio.gather(*tasks, return_exceptions=True)
+        for ats, res in zip(secondary_probe, outcomes):
+            if isinstance(res, tuple):
+                board_url, jobs = res
+                if len(jobs) > 0:
+                    cache.set_company_jobs(cache_key, company_name, ats, slug, board_url, "ok", jobs)
+                    return {
+                        "companyKey": company_key,
+                        "companyName": company_name,
+                        "atsType": ats,
+                        "boardSlug": slug,
+                        "boardUrl": board_url,
+                        "status": "ok",
+                        "jobs": jobs,
+                        "cached": False,
+                    }
+
+    # 4. Optional Serper web-careers fallback for non-ATS custom sites (only if key configured)
+    if serper_api_key:
+        serper_res = await _fetch_via_serper(session, company_name, serper_api_key, role_hints=role_hints)
+        if serper_res is not None:
+            board_url, jobs = serper_res
+            cache.set_company_jobs(cache_key, company_name, "web_careers", None, board_url, "ok", jobs)
+            return {
+                "companyKey": company_key,
+                "companyName": company_name,
+                "atsType": "web_careers",
+                "boardSlug": None,
+                "boardUrl": board_url,
+                "status": "ok",
+                "jobs": jobs,
+                "cached": False,
+            }
+
     # Not found on public ATS APIs
     search_fallback = f"https://www.google.com/search?q={company_name.replace(' ', '+')}+careers+jobs"
-    cache.set_company_jobs(company_key, company_name, None, None, search_fallback, "unsupported", [])
+    cache.set_company_jobs(cache_key, company_name, None, None, search_fallback, "unsupported", [])
     return {
         "companyKey": company_key,
         "companyName": company_name,
@@ -501,7 +952,7 @@ def create_http_session() -> aiohttp.ClientSession:
     return aiohttp.ClientSession(
         connector=connector,
         headers={
-            "User-Agent": "WarmPath/1.0 (+https://warmpath.app; job-board-sync)",
+            "User-Agent": "WarmPath/1.2 (+https://warmpath.app; job-board-sync)",
             "Accept": "application/json, text/plain, */*",
         },
     )

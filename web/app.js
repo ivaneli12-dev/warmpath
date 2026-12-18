@@ -107,10 +107,12 @@
 
     // Launch & Live Scan
     geminiApiKey: document.getElementById('gemini-api-key'),
+    serperApiKey: document.getElementById('serper-api-key'),
     forceRefreshAts: document.getElementById('force-refresh-ats'),
     btnRunScan: document.getElementById('btn-run-scan'),
     runScanLabel: document.getElementById('run-scan-label'),
     scanProgressPanel: document.getElementById('scan-progress-panel'),
+    btnStopScan: document.getElementById('btn-stop-scan'),
     scanStatusTitle: document.getElementById('scan-status-title'),
     scanStatusSub: document.getElementById('scan-status-sub'),
     scanPct: document.getElementById('scan-pct'),
@@ -336,7 +338,7 @@
   // Step 2: LinkedIn CSV rendering & Company Picker
   function applyNetworkData(network) {
     state.network = network;
-    // Smart default selection: select up to 40 employer companies, prioritizing known live ATS + recruiters
+    // Smart default selection: select ALL employers if <= 100, else top 60 (1-click "All employers" scans 100% in auto-batches!)
     const employers = (network.companies || []).filter((c) => !c.isAgency);
     const liveAtsFirst = [...employers].sort((a, b) => {
       const aLive = a.knownAts ? 1 : 0;
@@ -344,7 +346,8 @@
       if (bLive !== aLive) return bLive - aLive;
       return b.warmScore - a.warmScore;
     });
-    state.selectedCompanyKeys = new Set(liveAtsFirst.slice(0, 40).map((c) => c.companyKey));
+    const defaultCap = employers.length <= 100 ? employers.length : 60;
+    state.selectedCompanyKeys = new Set(liveAtsFirst.slice(0, defaultCap).map((c) => c.companyKey));
 
     els.csvError.hidden = true;
     els.csvDropzone.hidden = true;
@@ -403,7 +406,9 @@
       `;
     }).join('');
 
-    els.pickerSelectedCount.textContent = `${state.selectedCompanyKeys.size} employer ${state.selectedCompanyKeys.size === 1 ? 'company' : 'companies'} selected (max 60/scan)`;
+    const batchCount = Math.ceil(state.selectedCompanyKeys.size / 35);
+    const batchNote = batchCount > 1 ? ` · auto-batched in ${batchCount} waves` : '';
+    els.pickerSelectedCount.textContent = `${state.selectedCompanyKeys.size} of ${state.network.employerCompanies} employers selected${batchNote}`;
   }
 
   async function uploadCsvFile(file) {
@@ -460,42 +465,114 @@
     } else if (!state.network || state.selectedCompanyKeys.size === 0) {
       els.runScanLabel.textContent = 'Select at least 1 company (Step 2) to scan';
     } else {
-      const n = Math.min(state.selectedCompanyKeys.size, 60);
+      const n = state.selectedCompanyKeys.size;
       const who = state.profile.candidateName && state.profile.candidateName !== 'Candidate' ? ` for ${state.profile.candidateName}` : '';
       els.runScanLabel.textContent = `Run live ATS scan${who} (${n} ${n === 1 ? 'company' : 'companies'})`;
     }
   }
 
-  // Step 3: Live SSE Scan Runner
+  // Step 3: Auto-Batched Full-CSV SSE Scan Runner (no 60-company ceiling!)
+  let scanAbortController = null;
+  let scanStoppedEarly = false;
+
+  function mergeBatchResults(batches) {
+    const jobsMap = new Map();
+    const contactsMap = new Map();
+    const companiesMap = new Map();
+    const gatedMap = new Map();
+    let totalOpenRolesChecked = 0;
+    let companiesScanned = 0;
+    let supportedAtsCompanies = 0;
+    let agencyCompanies = 0;
+    let llmUsed = false;
+
+    for (const b of batches) {
+      totalOpenRolesChecked += b.funnel.totalOpenRolesChecked || 0;
+      companiesScanned += b.funnel.companiesScanned || 0;
+      supportedAtsCompanies += b.funnel.supportedAtsCompanies || 0;
+      agencyCompanies = Math.max(agencyCompanies, b.funnel.agencyCompanies || 0);
+      if (b.llmUsed) llmUsed = true;
+
+      for (const j of b.jobs || []) jobsMap.set(j.id, j);
+      for (const c of b.contacts || []) contactsMap.set(c.id, c);
+      for (const comp of b.companies || []) companiesMap.set(comp.companyKey, comp);
+      for (const g of b.gatedCompanies || []) gatedMap.set(g.companyKey, g);
+    }
+
+    const jobs = Array.from(jobsMap.values()).sort(
+      (a, b) => b.fitScore - a.fitScore || (b.hasRecruiter ? 1 : 0) - (a.hasRecruiter ? 1 : 0) || a.companyName.localeCompare(b.companyName)
+    );
+    const contacts = Array.from(contactsMap.values()).sort(
+      (a, b) => (b.bestFitScore || 0) - (a.bestFitScore || 0) || (b.warmWeight || 0) - (a.warmWeight || 0) || (b.matchedRoleCount || 0) - (a.matchedRoleCount || 0)
+    );
+    const companies = Array.from(companiesMap.values());
+    const gatedCompanies = Array.from(gatedMap.values());
+
+    const strongFitRoles = jobs.filter((j) => j.fitTier === 'strong').length;
+    const stretchFitRoles = jobs.filter((j) => j.fitTier === 'stretch').length;
+    const lowFitRoles = jobs.filter((j) => j.fitTier === 'low').length;
+    const qualifiedRoles = strongFitRoles + stretchFitRoles;
+    const criteriaMatchedRoles = jobs.length;
+    const qualificationRatePct = criteriaMatchedRoles ? Math.round((qualifiedRoles / criteriaMatchedRoles) * 100) : 0;
+
+    return {
+      funnel: {
+        companiesScanned,
+        supportedAtsCompanies,
+        gatedOrUnsupportedCompanies: gatedCompanies.length,
+        agencyCompanies,
+        companiesWithCriteriaRoles: companies.filter((c) => (c.criteriaMatchedCount || 0) > 0).length,
+        companiesWithQualifiedRoles: companies.filter((c) => ((c.strongFitCount || 0) + (c.stretchFitCount || 0)) > 0).length,
+        totalOpenRolesChecked,
+        criteriaMatchedRoles,
+        qualifiedRoles,
+        strongFitRoles,
+        stretchFitRoles,
+        lowFitRoles,
+        qualificationRatePct,
+        warmRecruiterJobs: jobs.filter((j) => j.qualified && j.hasRecruiter).length,
+        warmLeaderJobs: jobs.filter((j) => j.qualified && j.hasLeader).length,
+        warmPeerJobs: jobs.filter((j) => j.qualified && j.hasPeer).length,
+        localQualifiedRoles: jobs.filter((j) => j.qualified && j.locationBucket === 'local').length,
+        remoteQualifiedRoles: jobs.filter((j) => j.qualified && j.locationBucket === 'remote_us').length
+      },
+      jobs,
+      contacts,
+      companies,
+      gatedCompanies,
+      tracks: batches[0]?.tracks || state.tracks,
+      llmUsed
+    };
+  }
+
   async function runLiveScan() {
     if (!state.profile || !state.network) return;
-    const selectedCompanies = (state.network.companies || []).filter(
-      (c) => state.selectedCompanyKeys.has(c.companyKey) || c.isAgency
+    const employers = (state.network.companies || []).filter(
+      (c) => !c.isAgency && state.selectedCompanyKeys.has(c.companyKey)
     );
-    const locations = els.criteriaLocations.value
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const customKeywords = els.criteriaKeywords.value
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const agencies = (state.network.companies || []).filter((c) => c.isAgency);
+    if (!employers.length) return;
 
-    const payload = {
-      profile: state.profile,
-      companies: selectedCompanies,
-      criteria: {
-        tracks: Array.from(state.selectedTracks),
-        locations: locations.length ? locations : ['Remote US'],
-        includeInternational: els.criteriaIntl.checked,
-        precisionMode: els.criteriaStrict && els.criteriaStrict.checked ? 'strict' : 'broad',
-        customKeywords
-      },
-      forceRefresh: els.forceRefreshAts.checked,
-      geminiApiKey: els.geminiApiKey.value.trim()
-    };
+    employers.sort((a, b) => (b.knownAts ? 1 : 0) - (a.knownAts ? 1 : 0) || b.warmScore - a.warmScore);
 
-    // Show live streaming progress panel
+    const locations = els.criteriaLocations.value.split(',').map((s) => s.trim()).filter(Boolean);
+    const customKeywords = els.criteriaKeywords.value.split(',').map((s) => s.trim()).filter(Boolean);
+
+    const BATCH_SIZE = 35;
+    const chunks = [];
+    for (let i = 0; i < employers.length; i += BATCH_SIZE) {
+      chunks.push(employers.slice(i, i + BATCH_SIZE));
+    }
+
+    const totalEmployers = employers.length;
+    const completedBatches = [];
+    let finishedOverall = 0;
+    let baseOpenRoles = 0;
+    let baseCriteriaRoles = 0;
+    let baseStrongRoles = 0;
+    let baseStretchRoles = 0;
+    scanStoppedEarly = false;
+
     els.setupWorkspace.hidden = true;
     els.resultsDashboard.hidden = true;
     els.scanProgressPanel.hidden = false;
@@ -506,89 +583,148 @@
     els.liveStrongRoles.textContent = '0';
     els.liveStretchRoles.textContent = '0';
     els.scanFeed.innerHTML = '';
-    els.scanStatusTitle.textContent = 'Scanning live company job boards...';
-    els.scanStatusSub.textContent = 'Querying public ATS APIs across your 1st-degree network';
+    els.scanStatusTitle.textContent = `Scanning ${totalEmployers} companies across 10 live ATS engines...`;
+    els.scanStatusSub.textContent = chunks.length > 1
+      ? `Auto-batched into ${chunks.length} waves so full CSVs scan smoothly`
+      : 'Querying live job boards across your 1st-degree network';
 
     try {
-      const res = await fetch('/api/scan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || 'Scan failed');
-      }
+      for (let bIdx = 0; bIdx < chunks.length; bIdx++) {
+        if (scanStoppedEarly) break;
+        const chunk = chunks[bIdx];
+        const batchCompanies = bIdx === 0 ? [...chunk, ...agencies] : chunk;
 
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
+        const payload = {
+          profile: state.profile,
+          companies: batchCompanies,
+          criteria: {
+            tracks: Array.from(state.selectedTracks),
+            locations: locations.length ? locations : ['Remote US'],
+            includeInternational: els.criteriaIntl.checked,
+            precisionMode: els.criteriaStrict && els.criteriaStrict.checked ? 'strict' : 'broad',
+            customKeywords
+          },
+          forceRefresh: els.forceRefreshAts.checked,
+          geminiApiKey: els.geminiApiKey.value.trim(),
+          serperApiKey: els.serperApiKey ? els.serperApiKey.value.trim() : ''
+        };
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
+        scanAbortController = new AbortController();
+        const res = await fetch('/api/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: scanAbortController.signal
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || `Batch ${bIdx + 1} failed`);
+        }
 
-        let idx;
-        while ((idx = buffer.indexOf('\n\n')) !== -1) {
-          const rawEvent = buffer.slice(0, idx);
-          buffer = buffer.slice(idx + 2);
-          handleSseChunk(rawEvent);
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let batchResult = null;
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          let idx;
+          while ((idx = buffer.indexOf('\n\n')) !== -1) {
+            const rawEvent = buffer.slice(0, idx);
+            buffer = buffer.slice(idx + 2);
+            const parsed = parseSseChunk(rawEvent);
+            if (!parsed) continue;
+
+            if (parsed.event === 'company_done') {
+              const d = parsed.data;
+              const currentDone = finishedOverall + d.completed;
+              const pct = Math.round((currentDone / Math.max(1, totalEmployers)) * 100);
+              els.scanPct.textContent = `${pct}%`;
+              els.scanProgressFill.style.width = `${Math.max(4, pct)}%`;
+              const waveLabel = chunks.length > 1 ? ` · Wave ${bIdx + 1}/${chunks.length}` : '';
+              els.scanStatusSub.textContent = `Checked ${currentDone} of ${totalEmployers} companies${waveLabel} · Latest: ${d.companyName}`;
+
+              els.liveOpenRoles.textContent = (baseOpenRoles + d.runningTotals.totalOpenRoles).toLocaleString();
+              els.liveCriteriaRoles.textContent = baseCriteriaRoles + d.runningTotals.criteriaMatched;
+              els.liveStrongRoles.textContent = baseStrongRoles + d.runningTotals.strongFit;
+              els.liveStretchRoles.textContent = baseStretchRoles + d.runningTotals.stretchFit;
+
+              const chip = document.createElement('span');
+              chip.className = `feed-chip${d.status === 'ok' ? ' ok' : ''}`;
+              chip.textContent = d.status === 'ok'
+                ? `✓ ${d.companyName} [${d.atsType}] (${d.openRoles} open · ${d.qualifiedMatched} qual)`
+                : `⊘ ${d.companyName} (${d.status === 'gated' ? 'gated portal' : 'no public ATS'})`;
+              els.scanFeed.prepend(chip);
+            } else if (parsed.event === 'llm_refining') {
+              els.scanStatusTitle.textContent = `Refining top ${parsed.data.count} matches with Gemini...`;
+            } else if (parsed.event === 'scan_complete') {
+              batchResult = parsed.data;
+            }
+          }
+        }
+
+        if (batchResult) {
+          completedBatches.push(batchResult);
+          finishedOverall += chunk.length;
+          baseOpenRoles += batchResult.funnel.totalOpenRolesChecked || 0;
+          baseCriteriaRoles += batchResult.funnel.criteriaMatchedRoles || 0;
+          baseStrongRoles += batchResult.funnel.strongFitRoles || 0;
+          baseStretchRoles += batchResult.funnel.stretchFitRoles || 0;
         }
       }
     } catch (err) {
+      if (err.name !== 'AbortError') {
+        if (!completedBatches.length) {
+          els.scanProgressPanel.hidden = true;
+          els.setupWorkspace.hidden = false;
+          showToast(`Scan error: ${err.message}`);
+          return;
+        }
+        showToast(`Stopped on error — showing ${completedBatches.length} completed wave(s)`);
+      }
+    } finally {
+      scanAbortController = null;
+    }
+
+    if (!completedBatches.length) {
       els.scanProgressPanel.hidden = true;
       els.setupWorkspace.hidden = false;
-      showToast(`Scan error: ${err.message}`);
+      showToast('Scan cancelled before first wave completed');
+      return;
     }
+
+    const merged = mergeBatchResults(completedBatches);
+    state.scanResult = merged;
+    resetExplorerFilters();
+    if (els.criteriaStrict && els.criteriaStrict.checked && merged.funnel.strongFitRoles > 0) {
+      state.fitTab = 'strong';
+    }
+    els.scanProgressPanel.hidden = true;
+    els.resultsDashboard.hidden = false;
+    els.btnToggleSetup.hidden = false;
+    els.exportDropdown.hidden = false;
+    els.navOutreachBadge.hidden = false;
+    renderDashboard();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast(
+      scanStoppedEarly
+        ? `Stopped early — showing ${merged.funnel.qualifiedRoles} qualified roles from ${merged.funnel.companiesScanned} companies`
+        : `Scanned ${merged.funnel.companiesScanned} companies · ${merged.funnel.qualifiedRoles} qualified jobs found`
+    );
   }
 
-  function handleSseChunk(rawEvent) {
-    let eventName = 'message';
+  function parseSseChunk(rawEvent) {
+    let event = 'message';
     const dataLines = [];
     for (const line of rawEvent.split('\n')) {
-      if (line.startsWith('event:')) eventName = line.slice(6).trim();
+      if (line.startsWith('event:')) event = line.slice(6).trim();
       else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
     }
-    if (!dataLines.length) return;
-    const data = JSON.parse(dataLines.join('\n'));
-
-    if (eventName === 'scan_start') {
-      els.scanStatusSub.textContent = `Checking ${data.totalCompanies} companies in your 1st-degree network...`;
-    } else if (eventName === 'company_done') {
-      const pct = Math.round((data.completed / Math.max(1, data.total)) * 100);
-      els.scanPct.textContent = `${pct}%`;
-      els.scanProgressFill.style.width = `${Math.max(5, pct)}%`;
-      els.scanStatusSub.textContent = `Checked ${data.completed} of ${data.total} companies · Latest: ${data.companyName}`;
-      els.liveOpenRoles.textContent = data.runningTotals.totalOpenRoles.toLocaleString();
-      els.liveCriteriaRoles.textContent = data.runningTotals.criteriaMatched;
-      els.liveStrongRoles.textContent = data.runningTotals.strongFit;
-      els.liveStretchRoles.textContent = data.runningTotals.stretchFit;
-
-      const chip = document.createElement('span');
-      chip.className = `feed-chip${data.status === 'ok' ? ' ok' : ''}`;
-      chip.textContent = data.status === 'ok'
-        ? `✓ ${data.companyName} (${data.openRoles} open · ${data.qualifiedMatched} qualified)`
-        : `⊘ ${data.companyName} (${data.status === 'gated' ? 'gated portal' : 'no public ATS'})`;
-      els.scanFeed.prepend(chip);
-    } else if (eventName === 'llm_refining') {
-      els.scanStatusTitle.textContent = `Refining top ${data.count} matches with Gemini...`;
-    } else if (eventName === 'scan_complete') {
-      state.scanResult = data;
-      resetExplorerFilters();
-      // Default to Strong Fit when High Precision is enabled and Strong Fits exist, so results feel laser-focused!
-      if (els.criteriaStrict && els.criteriaStrict.checked && data.funnel.strongFitRoles > 0) {
-        state.fitTab = 'strong';
-      }
-      els.scanProgressPanel.hidden = true;
-      els.resultsDashboard.hidden = false;
-      els.btnToggleSetup.hidden = false;
-      els.exportDropdown.hidden = false;
-      els.navOutreachBadge.hidden = false;
-      renderDashboard();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      showToast(`Found ${data.funnel.qualifiedRoles} qualified jobs out of ${data.funnel.criteriaMatchedRoles} criteria matches`);
-    }
+    if (!dataLines.length) return null;
+    return { event, data: JSON.parse(dataLines.join('\n')) };
   }
 
   async function runDemoScan() {
@@ -1213,6 +1349,12 @@
 
     els.btnLoadDemo.addEventListener('click', runDemoScan);
     els.btnRunScan.addEventListener('click', runLiveScan);
+    if (els.btnStopScan) {
+      els.btnStopScan.addEventListener('click', () => {
+        scanStoppedEarly = true;
+        if (scanAbortController) scanAbortController.abort();
+      });
+    }
 
     els.btnToggleSetup.addEventListener('click', () => {
       const showingSetup = !els.setupWorkspace.hidden;
@@ -1285,7 +1427,9 @@
       const key = cb.dataset.companyCheck;
       if (cb.checked) state.selectedCompanyKeys.add(key);
       else state.selectedCompanyKeys.delete(key);
-      els.pickerSelectedCount.textContent = `${state.selectedCompanyKeys.size} employer ${state.selectedCompanyKeys.size === 1 ? 'company' : 'companies'} selected (max 60/scan)`;
+      const batchCount = Math.ceil(state.selectedCompanyKeys.size / 35);
+      const batchNote = batchCount > 1 ? ` · auto-batched in ${batchCount} waves` : '';
+      els.pickerSelectedCount.textContent = `${state.selectedCompanyKeys.size} of ${state.network.employerCompanies} employers selected${batchNote}`;
       updateRunButton();
     });
     els.btnSelectAts.addEventListener('click', () => {
@@ -1299,7 +1443,7 @@
     els.btnSelectTop25.addEventListener('click', () => {
       if (!state.network) return;
       state.selectedCompanyKeys = new Set(
-        state.network.companies.filter((c) => !c.isAgency).slice(0, 25).map((c) => c.companyKey)
+        state.network.companies.filter((c) => !c.isAgency).slice(0, 40).map((c) => c.companyKey)
       );
       renderCompanyPicker();
       updateRunButton();
@@ -1307,7 +1451,7 @@
     els.btnSelectAll.addEventListener('click', () => {
       if (!state.network) return;
       state.selectedCompanyKeys = new Set(
-        state.network.companies.filter((c) => !c.isAgency).slice(0, 60).map((c) => c.companyKey)
+        state.network.companies.filter((c) => !c.isAgency).map((c) => c.companyKey)
       );
       renderCompanyPicker();
       updateRunButton();

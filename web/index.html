@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WarmPath — Resume-to-Network Job Matcher</title>
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=4" />
 </head>
 <body>
   <!-- Sticky Navigation -->
@@ -58,7 +58,7 @@
       <div class="hero-header">
         <div class="hero-pill">
           <span class="pulse-dot" aria-hidden="true"></span>
-          <span>Live ATS Cross-Reference · Greenhouse · Ashby · Lever · Rippling · SmartRecruiters</span>
+          <span>10 Live ATS Engines · Greenhouse · Ashby · Lever · Workday · Workable · BambooHR · Rippling · SmartRecruiters</span>
         </div>
         <div class="title-with-info centered-title">
           <h1 class="hero-h1">See which open jobs in your network you actually qualify for.</h1>
@@ -214,9 +214,9 @@
             <div class="picker-toolbar">
               <input type="search" id="company-search-input" class="input input-sm" placeholder="Filter companies..." />
               <div class="picker-quick-btns">
+                <button type="button" class="btn btn-xs btn-outline" id="btn-select-all">All employers (Full CSV)</button>
                 <button type="button" class="btn btn-xs btn-outline" id="btn-select-ats">Live ATS only</button>
-                <button type="button" class="btn btn-xs btn-outline" id="btn-select-top25">Top 25</button>
-                <button type="button" class="btn btn-xs btn-outline" id="btn-select-all">All</button>
+                <button type="button" class="btn btn-xs btn-outline" id="btn-select-top25">Top 40 (Fast)</button>
                 <button type="button" class="btn btn-xs btn-ghost" id="btn-select-none">None</button>
               </div>
             </div>
@@ -235,9 +235,10 @@
       <div class="launch-bar" id="launch-bar">
         <div class="launch-left">
           <details class="optional-llm">
-            <summary>Optional: Boost scoring with Gemini API key (BYOK)</summary>
+            <summary>Optional: Boost with Gemini AI or Serper Web-Careers API keys (BYOK)</summary>
             <div class="llm-drawer">
-              <input type="password" id="gemini-api-key" class="input input-sm" placeholder="AIza... (optional — built-in scorer works at $0 without a key)" autocomplete="off" />
+              <input type="password" id="gemini-api-key" class="input input-sm" placeholder="Gemini API key (optional — built-in scorer works at $0)" autocomplete="off" />
+              <input type="password" id="serper-api-key" class="input input-sm" placeholder="Serper.dev API key (optional — searches custom /careers sites)" autocomplete="off" />
               <label class="checkbox-row">
                 <input type="checkbox" id="force-refresh-ats" />
                 <span>Bypass 12-hour ATS cache (fetch fresh)</span>
@@ -258,9 +259,12 @@
       <div class="scan-head">
         <div>
           <h2 class="scan-title" id="scan-status-title">Scanning live company job boards...</h2>
-          <p class="scan-sub" id="scan-status-sub">Querying public ATS APIs across your 1st-degree network</p>
+          <p class="scan-sub" id="scan-status-sub">Querying 10 public ATS engines across your 1st-degree network</p>
         </div>
-        <span class="scan-pct" id="scan-pct">0%</span>
+        <div style="display:flex; align-items:center; gap:12px;">
+          <button type="button" class="btn btn-outline btn-sm" id="btn-stop-scan">Stop &amp; view results so far</button>
+          <span class="scan-pct" id="scan-pct">0%</span>
+        </div>
       </div>
       <div class="progress-track">
         <div class="progress-fill" id="scan-progress-fill" style="width: 0%"></div>
@@ -438,6 +442,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/app.js"></script>
+  <script src="/app.js?v=4"></script>
 </body>
 </html>

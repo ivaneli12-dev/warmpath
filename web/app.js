@@ -111,8 +111,6 @@
     btnReplaceCsv: document.getElementById('btn-replace-csv'),
 
     // Launch & Live Scan
-    geminiApiKey: document.getElementById('gemini-api-key'),
-    serperApiKey: document.getElementById('serper-api-key'),
     forceRefreshAts: document.getElementById('force-refresh-ats'),
     btnRunScan: document.getElementById('btn-run-scan'),
     runScanLabel: document.getElementById('run-scan-label'),
@@ -609,9 +607,7 @@
             precisionMode: els.criteriaStrict && els.criteriaStrict.checked ? 'strict' : 'broad',
             customKeywords
           },
-          forceRefresh: els.forceRefreshAts.checked,
-          geminiApiKey: els.geminiApiKey.value.trim(),
-          serperApiKey: els.serperApiKey ? els.serperApiKey.value.trim() : ''
+          forceRefresh: els.forceRefreshAts.checked
         };
 
         scanAbortController = new AbortController();

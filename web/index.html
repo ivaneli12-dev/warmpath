@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WarmHiring — Resume-to-Network Job Matcher</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=6" />
-  <link rel="stylesheet" href="/styles.css?v=6" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=9" />
+  <link rel="stylesheet" href="/styles.css?v=9" />
 </head>
 <body>
   <!-- Sticky Navigation -->
@@ -245,17 +245,20 @@
       <!-- Launch Scan Action Bar -->
       <div class="launch-bar" id="launch-bar">
         <div class="launch-left">
-          <details class="optional-llm">
-            <summary>Optional: Boost with Gemini AI or Serper Web-Careers API keys (BYOK)</summary>
-            <div class="llm-drawer">
-              <input type="password" id="gemini-api-key" class="input input-sm" placeholder="Gemini API key (optional — built-in scorer works at $0)" autocomplete="off" />
-              <input type="password" id="serper-api-key" class="input input-sm" placeholder="Serper.dev API key (optional — searches custom /careers sites)" autocomplete="off" />
-              <label class="checkbox-row">
-                <input type="checkbox" id="force-refresh-ats" />
-                <span>Bypass 12-hour ATS cache (fetch fresh)</span>
-              </label>
-            </div>
-          </details>
+          <div class="launch-advanced-row">
+            <label class="checkbox-row">
+              <input type="checkbox" id="force-refresh-ats" />
+              <span>Bypass 12-hour cache (fetch fresh listings)</span>
+            </label>
+            <span class="info-tip">
+              <button type="button" class="info-btn" aria-label="About 12-hour cache" aria-describedby="tip-cache">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              </button>
+              <span class="info-popover" id="tip-cache" role="tooltip">
+                <strong>Fast 12-hour board cache:</strong> WarmHiring temporarily caches public company job boards for 12 hours so scans finish quickly. Check this box if you want to pull brand-new live listings directly from every company right now.
+              </span>
+            </span>
+          </div>
         </div>
 
         <button type="button" class="btn btn-accent btn-lg" id="btn-run-scan" disabled>
@@ -475,6 +478,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/app.js?v=6"></script>
+  <script src="/app.js?v=9"></script>
 </body>
 </html>

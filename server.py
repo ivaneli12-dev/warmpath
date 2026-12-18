@@ -147,8 +147,8 @@ async def handle_scan_stream(request: web.Request) -> web.StreamResponse:
     companies: List[Dict[str, Any]] = payload.get("companies") or []
     criteria: Dict[str, Any] = payload.get("criteria") or {}
     force_refresh = bool(payload.get("forceRefresh", False))
-    gemini_key = (payload.get("geminiApiKey") or os.getenv("GEMINI_API_KEY") or "").strip()
-    serper_key = (payload.get("serperApiKey") or os.getenv("SERPER_API_KEY") or "").strip()
+    gemini_key = (os.getenv("GEMINI_API_KEY") or "").strip()
+    serper_key = (os.getenv("SERPER_API_KEY") or "").strip()
     role_hints = (profile.get("pastTitles") or [])[:4]
 
     if not companies:

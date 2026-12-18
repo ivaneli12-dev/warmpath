@@ -952,7 +952,7 @@ def create_http_session() -> aiohttp.ClientSession:
     return aiohttp.ClientSession(
         connector=connector,
         headers={
-            "User-Agent": "WarmPath/1.2 (+https://warmpath.app; job-board-sync)",
+            "User-Agent": "WarmHiring/1.2 (+https://warmhiring.com; job-board-sync)",
             "Accept": "application/json, text/plain, */*",
         },
     )

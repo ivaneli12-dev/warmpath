@@ -1,4 +1,4 @@
-# WarmPath — Resume-to-Network Job Matcher
+# WarmHiring — Resume-to-Network Job Matcher
 
 Upload your PDF/DOCX resume and your LinkedIn `Connections.csv` to compare **open roles meeting your criteria** across your 1st-degree network against **jobs you actually qualify for based on your resume**—complete with direct job-description links, skill match/gap breakdowns, and tailored ≤300-character LinkedIn outreach & peer-referral drafts.
 

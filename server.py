@@ -1,4 +1,4 @@
-"""WarmPath — Hosted-ready async web server (aiohttp) + Local Mode.
+"""WarmHiring — Hosted-ready async web server (aiohttp) + Local Mode.
 
 Run locally:
     python3 server.py
@@ -43,11 +43,13 @@ async def handle_index(_request: web.Request) -> web.FileResponse:
 async def handle_health(_request: web.Request) -> web.Response:
     return web.json_response({
         "status": "ok",
-        "app": "WarmPath",
-        "version": "1.0.0",
+        "app": "WarmHiring",
+        "version": "1.2.0",
+        "supportedAtsEngines": 10,
         "cache": cache.stats(),
         "llmConfigured": bool(os.getenv("GEMINI_API_KEY")),
-        "maxCompaniesPerScan": MAX_COMPANIES_PER_SCAN,
+        "serperConfigured": bool(os.getenv("SERPER_API_KEY")),
+        "maxCompaniesPerBatch": MAX_COMPANIES_PER_SCAN,
     })
 
 
@@ -146,6 +148,8 @@ async def handle_scan_stream(request: web.Request) -> web.StreamResponse:
     criteria: Dict[str, Any] = payload.get("criteria") or {}
     force_refresh = bool(payload.get("forceRefresh", False))
     gemini_key = (payload.get("geminiApiKey") or os.getenv("GEMINI_API_KEY") or "").strip()
+    serper_key = (payload.get("serperApiKey") or os.getenv("SERPER_API_KEY") or "").strip()
+    role_hints = (profile.get("pastTitles") or [])[:4]
 
     if not companies:
         return web.json_response({"error": "Select at least one company to scan."}, status=400)
@@ -184,7 +188,7 @@ async def handle_scan_stream(request: web.Request) -> web.StreamResponse:
     total_open_roles_scanned = 0
     completed = 0
 
-    sem = asyncio.Semaphore(6)
+    sem = asyncio.Semaphore(8)
 
     async with create_http_session() as session:
         async def scan_one(comp: Dict[str, Any]) -> Dict[str, Any]:
@@ -195,6 +199,8 @@ async def handle_scan_stream(request: web.Request) -> web.StreamResponse:
                     company_key=comp["companyKey"],
                     company_name=comp["companyName"],
                     force_refresh=force_refresh,
+                    serper_api_key=serper_key,
+                    role_hints=role_hints,
                 )
                 return {"company": comp, "ats": ats_res}
 
@@ -402,8 +408,19 @@ async def handle_scan_stream(request: web.Request) -> web.StreamResponse:
     return resp
 
 
+@web.middleware
+async def no_cache_static_middleware(request: web.Request, handler):
+    resp = await handler(request)
+    if request.path in ("/", "/index.html", "/app.js", "/styles.css", "/favicon.svg"):
+        resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    return resp
+
+
 def create_app() -> web.Application:
-    app = web.Application(client_max_size=15 * 1024 * 1024)  # 15 MB upload limit
+    app = web.Application(
+        client_max_size=15 * 1024 * 1024,  # 15 MB upload limit
+        middlewares=[no_cache_static_middleware],
+    )
     app.router.add_get("/", handle_index)
     app.router.add_get("/api/health", handle_health)
     app.router.add_get("/api/tracks", handle_tracks)
@@ -418,5 +435,5 @@ def create_app() -> web.Application:
 if __name__ == "__main__":
     port = int(os.getenv("PORT", "8787"))
     host = os.getenv("HOST", "0.0.0.0")
-    print(f"WarmPath server running on http://localhost:{port}")
+    print(f"WarmHiring server running on http://localhost:{port}")
     web.run_app(create_app(), host=host, port=port, print=None)

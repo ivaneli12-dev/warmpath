@@ -166,6 +166,13 @@ code {
   color: var(--bg);
 }
 
+.brand-mark-handshake {
+  width: 34px;
+  height: 28px;
+  background: transparent;
+  border-radius: 6px;
+}
+
 .privacy-badge {
   display: inline-flex;
   align-items: center;

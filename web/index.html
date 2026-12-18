@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WarmPath — Resume-to-Network Job Matcher</title>
-  <link rel="stylesheet" href="/styles.css?v=4" />
+  <title>WarmHiring — Resume-to-Network Job Matcher</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=5" />
+  <link rel="stylesheet" href="/styles.css?v=5" />
 </head>
 <body>
   <!-- Sticky Navigation -->
@@ -12,14 +13,18 @@
     <div class="nav-inner">
       <div class="nav-left">
         <a href="/" class="brand" id="brand-home">
-          <span class="brand-mark" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-              <circle cx="6" cy="18" r="3" fill="currentColor" opacity="0.65"/>
-              <circle cx="18" cy="6" r="3.5" fill="currentColor"/>
-              <path d="M8.5 15.5C11 13 12 11 15.2 8.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          <span class="brand-mark brand-mark-handshake" aria-hidden="true">
+            <svg width="32" height="24" viewBox="0 0 64 48" fill="none">
+              <path d="M6 12L18 16.5L14 31.5L7.5 26L6 12Z" fill="#F26A55"/>
+              <path d="M58 12L46 16.5L50 31.5L56.5 26L58 12Z" fill="#5B84C4"/>
+              <path d="M47 16.5L36.5 13.5C34.4 12.9 32.1 13.5 30.5 15L24.5 20.8C23.3 22 23.5 24 24.9 25C26.1 25.8 27.8 25.6 28.8 24.6L33.2 20.4L44.2 28.2C45.8 29.3 47.9 29.2 49.4 28L49.6 27.8L47 16.5Z" fill="#2B528C"/>
+              <path d="M17 16.5L26.5 14C28.4 13.5 30.4 13.9 31.8 15.1L33.4 16.5L28.5 21.3C27 22.7 24.6 22.9 22.9 21.7C22 21.1 21.6 20 21.8 19L17 16.5Z" fill="#F99F72"/>
+              <path d="M15 28.5L26 36.8C27.9 38.2 30.5 38.1 32.2 36.6L42 29.6C43.1 28.8 43.2 27.1 42.2 26.1L33 19.3L28.4 23.8C27 25.2 24.7 25.4 23.1 24.3C21.8 23.4 21.3 21.7 21.9 20.3L17.8 17.6L15 28.5Z" fill="#F9A678"/>
+              <path d="M20.5 30.6L23.4 27.5C24.2 26.7 25.5 26.7 26.3 27.5C27.1 28.3 27.1 29.6 26.3 30.4L23.4 33.5C22.6 34.3 21.3 34.3 20.5 33.5C19.7 32.7 19.7 31.4 20.5 30.6Z" fill="#2B528C"/>
+              <path d="M25 33.8L27.9 30.7C28.7 29.9 30 29.9 30.8 30.7C31.6 31.5 31.6 32.8 30.8 33.6L27.9 36.7C27.1 37.5 25.8 37.5 25 36.7C24.2 35.9 24.2 34.6 25 33.8Z" fill="#3B68A8"/>
             </svg>
           </span>
-          <span class="brand-name">WarmPath</span>
+          <span class="brand-name">WarmHiring</span>
         </a>
         <span class="privacy-badge" title="Uploaded resumes and CSVs are processed in memory and never stored permanently">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -63,11 +68,11 @@
         <div class="title-with-info centered-title">
           <h1 class="hero-h1">See which open jobs in your network you actually qualify for.</h1>
           <span class="info-tip">
-            <button type="button" class="info-btn" aria-label="About WarmPath" aria-describedby="tip-app">
+            <button type="button" class="info-btn" aria-label="About WarmHiring" aria-describedby="tip-app">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
             </button>
             <span class="info-popover" id="tip-app" role="tooltip">
-              <strong>How WarmPath works:</strong> Upload your resume (PDF/DOCX/TXT) and LinkedIn <em>Connections.csv</em>. WarmPath queries live company job boards across your 1st-degree network, compares <em>open roles meeting your criteria</em> vs. <em>roles you actually qualify for based on your resume</em>, and drafts ≤300-char recruiter or peer-referral messages.
+              <strong>How WarmHiring works:</strong> Upload your resume (PDF/DOCX/TXT) and LinkedIn <em>Connections.csv</em>. WarmHiring queries live company job boards across your 1st-degree network, compares <em>open roles meeting your criteria</em> vs. <em>roles you actually qualify for based on your resume</em>, and drafts ≤300-char recruiter or peer-referral messages.
             </span>
           </span>
         </div>
@@ -180,7 +185,7 @@
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
                   </button>
                   <span class="info-popover" id="tip-step2" role="tooltip">
-                    <strong>How to export from LinkedIn:</strong> Go to <em>LinkedIn → Settings &amp; Privacy → Data Privacy → Get a copy of your data → Connections</em>. WarmPath automatically strips LinkedIn's 3-line preamble, cleans encoding artifacts, groups all 1st-degree contacts by company, and tags Recruiters, Hiring Leaders, and Peer Referrers.
+                    <strong>How to export from LinkedIn:</strong> Go to <em>LinkedIn → Settings &amp; Privacy → Data Privacy → Get a copy of your data → Connections</em>. WarmHiring automatically strips LinkedIn's 3-line preamble, cleans encoding artifacts, groups all 1st-degree contacts by company, and tags Recruiters, Hiring Leaders, and Peer Referrers.
                   </span>
                 </span>
               </div>
@@ -428,7 +433,7 @@
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
                 </button>
                 <span class="info-popover" id="tip-gated" role="tooltip">
-                  <strong>Why these are separate:</strong> These companies host jobs on Workday, Eightfold, or auth-walled portals without public ATS JSON APIs. Rather than guessing or faking listings, WarmPath surfaces your 1st-degree contacts alongside direct links to their official career sites.
+                  <strong>Why these are separate:</strong> These companies host jobs on Workday, Eightfold, or auth-walled portals without public ATS JSON APIs. Rather than guessing or faking listings, WarmHiring surfaces your 1st-degree contacts alongside direct links to their official career sites.
                 </span>
               </span>
             </div>
@@ -442,6 +447,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/app.js?v=4"></script>
+  <script src="/app.js?v=5"></script>
 </body>
 </html>

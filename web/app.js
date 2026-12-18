@@ -1314,13 +1314,13 @@
         getDraft(j.id, 'directDraft', j.outreach?.directDraft)
       ].map(csvCell).join(','));
     }
-    downloadFile('warmpath-qualified-jobs.csv', lines.join('\n'), 'text/csv;charset=utf-8');
+    downloadFile('warmhiring-qualified-jobs.csv', lines.join('\n'), 'text/csv;charset=utf-8');
     showToast(`Exported ${jobs.length} roles to CSV`);
   }
 
   function exportFullJson() {
     if (!state.scanResult) return;
-    downloadFile('warmpath-scan-report.json', JSON.stringify(state.scanResult, null, 2), 'application/json');
+    downloadFile('warmhiring-scan-report.json', JSON.stringify(state.scanResult, null, 2), 'application/json');
     showToast('Exported full scan report JSON');
   }
 

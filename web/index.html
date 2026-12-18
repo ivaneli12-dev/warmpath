@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WarmHiring — Resume-to-Network Job Matcher</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=17" />
-  <link rel="stylesheet" href="/styles.css?v=17" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=19" />
+  <link rel="stylesheet" href="/styles.css?v=19" />
 </head>
 <body>
   <!-- Sticky Navigation -->
@@ -49,10 +49,6 @@
             <button type="button" class="dropdown-item" id="btn-print-pdf" role="menuitem">Print / Download PDF</button>
           </div>
         </div>
-        <button type="button" class="btn btn-icon" id="btn-theme-toggle" aria-label="Switch color theme" title="Switch light/dark theme">
-          <svg id="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-          <svg id="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-        </button>
       </div>
     </div>
   </header>
@@ -186,13 +182,23 @@
               <div>
                 <div class="profile-name" id="prof-name">Candidate</div>
                 <div class="profile-meta" id="prof-meta">Senior · 10 yrs · San Diego</div>
+                <div class="prof-industries" id="prof-industries" hidden></div>
               </div>
               <button type="button" class="btn btn-xs btn-ghost" id="btn-replace-resume">Replace</button>
             </div>
 
             <div class="sub-field">
-              <span class="sub-label">Detected skills &amp; resume keywords (click any to turn on/off)</span>
+              <div class="sub-label-row">
+                <span class="sub-label">Detected skills &amp; resume keywords (click to toggle)</span>
+                <input type="file" id="skills-csv-input" accept=".csv,.txt" hidden />
+                <button type="button" class="text-link skills-csv-btn" id="btn-import-skills-csv" title="Import LinkedIn Skills.csv strictly in your browser">+ Import LinkedIn Skills.csv</button>
+              </div>
               <div class="chip-list" id="prof-skills"></div>
+            </div>
+
+            <div class="sub-field" id="suggested-skills-wrap" hidden>
+              <span class="sub-label">Suggested skills to add (click + to boost matching)</span>
+              <div class="chip-list" id="suggested-skills-list"></div>
             </div>
 
             <div class="sub-field">
@@ -205,10 +211,14 @@
                 <span class="sub-label">Target city / metro (optional)</span>
                 <input type="text" id="criteria-locations" class="input" placeholder="e.g. Boston, MA (leave blank for Remote only)" />
               </label>
-              <label class="mini-field">
-                <span class="sub-label">Extra title keywords (optional)</span>
-                <input type="text" id="criteria-keywords" class="input" placeholder="e.g. Channel, Cybersecurity, SaaS" />
-              </label>
+              <div class="mini-field">
+                <label class="sub-label" for="criteria-keywords">Extra title keywords (press Enter to add)</label>
+                <div class="keyword-input-row">
+                  <input type="text" id="criteria-keywords" class="input" placeholder="e.g. SaaS, Channel, Fintech" />
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-add-keyword">+ Add</button>
+                </div>
+                <div class="chip-list keyword-chips" id="keyword-chip-list" hidden></div>
+              </div>
             </div>
 
             <div class="work-mode-group">
@@ -275,11 +285,13 @@
 
           <!-- Mode A: Resume-Only Live Industry Packs -->
           <div class="step2-pane" id="pane-packs">
-            <p class="pack-intro">Pick one or more verified live industry packs — every matched job includes a <strong>1-click button to see your live 1st-degree LinkedIn connections</strong> at that company.</p>
+            <p class="pack-intro"><strong>Curated Employer Directories</strong> — click any industry packs below to select them immediately. Every matched job includes a <strong>1-click button to see your live 1st-degree LinkedIn connections</strong> at that company.</p>
             <div class="pack-grid" id="pack-grid"></div>
             <div class="pack-actions">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-load-selected-packs" disabled>Load selected packs</button>
+              <span class="pack-ready-pill" id="pack-ready-status">Select 1+ industry packs above</span>
               <button type="button" class="btn btn-outline btn-xs" id="btn-select-all-packs">Select all packs</button>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-clear-packs" hidden>Clear packs</button>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-customize-pack-companies" hidden>Customize companies</button>
             </div>
           </div>
 
@@ -292,6 +304,11 @@
               </div>
               <p class="dropzone-main">Drop <strong>LinkedIn, Google, Outlook (.csv)</strong> or <strong>Apple (.vcf)</strong> here, or <button type="button" class="text-link" id="btn-browse-csv">browse files</button></p>
               <p class="dropzone-alt">Never stored, shared, or emailed · or <button type="button" class="text-link" id="btn-toggle-paste-csv">paste CSV rows</button></p>
+            </div>
+
+            <div class="contacts-help-box">
+              <div><strong>LinkedIn export tip:</strong> In LinkedIn (<em>Settings → Data Privacy → Get a copy of your data</em>), select <strong>"Download larger data archive"</strong> — that's the option that includes <code>Connections.csv</code> and <code>Skills.csv</code>. <em>(Note: As of Dec 20, 2026, new LinkedIn downloads no longer include connections' company or title — use <strong>Resume-Only</strong>, <strong>Quick-Add</strong>, or <strong>Google/Apple Contacts</strong> anytime.)</em></div>
+              <div><strong>Google / Outlook / Apple Contacts:</strong> WarmHiring matches contacts using their <strong>Company</strong> field or <strong>corporate work email</strong> (<code>name@company.com</code>). Contacts with only personal emails (Gmail/Yahoo/iCloud) and no Company field can't be auto-matched.</div>
             </div>
 
             <div class="paste-box" id="csv-paste-box" hidden>
@@ -317,10 +334,10 @@
 
           <!-- Mode C: Quick-Add Target Companies & People I Know -->
           <div class="step2-pane" id="pane-quickadd" hidden>
-            <p class="pack-intro">Type or paste companies where you know someone (one per line). Optionally add a contact name &amp; title:</p>
+            <p class="pack-intro">Type or paste companies where you know someone (one per line) — then click <strong>Run live ATS scan</strong> below. Optionally add a contact name &amp; title:</p>
             <textarea id="quickadd-input" class="textarea mono" rows="5" placeholder="CrowdStrike - Rick Delgado (Director)&#10;Cloudflare - Matt Languis (GTM Recruiting)&#10;Salesforce&#10;Zscaler"></textarea>
             <div class="pack-actions">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-load-quickadd">Load target companies</button>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-load-quickadd">Preview company list</button>
               <button type="button" class="btn btn-ghost btn-xs" id="btn-fill-quickadd-sample">Insert example</button>
             </div>
           </div>
@@ -626,7 +643,7 @@
           <h4>4. What <em>is</em> stored temporarily?</h4>
           <p>Two strictly non-personal things:<br>
             • <strong>Public company job boards (12 hours):</strong> Public job listings (like CrowdStrike's or Salesforce's public careers board) are cached on the server for 12 hours so scans run fast—never your name, resume, or contacts.<br>
-            • <strong>Your checkboxes, notes &amp; scan resume progress (your browser only):</strong> Your <em>"Know personally"</em> checkboxes, outreach statuses, and completed scan waves are saved only inside your own browser (<code>localStorage</code>) on your device—never sent to or stored on our server.
+            • <strong>Your profile preferences, checkboxes, notes &amp; scan resume progress (your browser only):</strong> Your parsed resume preferences, <em>"Know personally"</em> checkboxes, outreach statuses (including Passed roles), and completed scan waves are saved strictly inside your own browser (<code>localStorage</code>) on your device—never sent to or stored on our server, and wiped anytime via <em>Clear all my local browser data</em>.
           </p>
         </div>
         <div class="privacy-qa">
@@ -665,6 +682,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/app.js?v=17"></script>
+  <script src="/app.js?v=19"></script>
 </body>
 </html>

@@ -1,10 +1,10 @@
 (() => {
   'use strict';
 
-  const STORAGE_THEME = 'warmpath.v1.theme';
   const STORAGE_EDITS = 'warmpath.v1.outreachEdits';
   const STORAGE_KNOWN = 'warmpath.v1.knownContacts';
   const STORAGE_SAVED_SCAN = 'warmpath.v1.savedScan';
+  const STORAGE_PROFILE_PREFS = 'warmpath.v1.profilePrefs';
 
   const CTYPE_LABELS = {
     recruiter: 'Recruiter',
@@ -32,6 +32,8 @@
     selectedTracks: new Set(),
     detectedSkillChips: [],
     selectedSkillChips: new Set(),
+    suggestedSkills: [],
+    customKeywords: [],
     network: null,
     selectedCompanyKeys: new Set(),
     companySearch: '',
@@ -43,6 +45,7 @@
     filterWarmPaths: new Set(), // 'recruiter' | 'leader' | 'peer'
     filterLocations: new Set(), // 'local' | 'remote_us' | 'other'
     filterStatuses: new Set(),
+    hidePassed: false,
     search: '',
     sortBy: 'fit',
     openDrawers: new Set(),
@@ -52,6 +55,7 @@
   };
 
   const els = {
+    brandHome: document.getElementById('brand-home'),
     setupWorkspace: document.getElementById('setup-workspace'),
     btnToggleSetup: document.getElementById('btn-toggle-setup'),
     exportDropdown: document.getElementById('export-dropdown'),
@@ -60,9 +64,6 @@
     btnExportJson: document.getElementById('btn-export-json'),
     btnPrintPdf: document.getElementById('btn-print-pdf'),
     navOutreachBadge: document.getElementById('nav-outreach-badge'),
-    btnThemeToggle: document.getElementById('btn-theme-toggle'),
-    iconMoon: document.getElementById('icon-moon'),
-    iconSun: document.getElementById('icon-sun'),
     demoCtaRow: document.getElementById('demo-cta-row'),
     btnLoadDemo: document.getElementById('btn-load-demo'),
     btnWatchVideo: document.getElementById('btn-watch-video'),
@@ -105,10 +106,17 @@
     profilePreview: document.getElementById('profile-preview'),
     profName: document.getElementById('prof-name'),
     profMeta: document.getElementById('prof-meta'),
+    profIndustries: document.getElementById('prof-industries'),
     profSkills: document.getElementById('prof-skills'),
+    skillsCsvInput: document.getElementById('skills-csv-input'),
+    btnImportSkillsCsv: document.getElementById('btn-import-skills-csv'),
+    suggestedSkillsWrap: document.getElementById('suggested-skills-wrap'),
+    suggestedSkillsList: document.getElementById('suggested-skills-list'),
     criteriaTracks: document.getElementById('criteria-tracks'),
     criteriaLocations: document.getElementById('criteria-locations'),
     criteriaKeywords: document.getElementById('criteria-keywords'),
+    btnAddKeyword: document.getElementById('btn-add-keyword'),
+    keywordChipList: document.getElementById('keyword-chip-list'),
     modeRemote: document.getElementById('mode-remote'),
     modeHybrid: document.getElementById('mode-hybrid'),
     modeOnsite: document.getElementById('mode-onsite'),
@@ -125,8 +133,10 @@
     paneUpload: document.getElementById('pane-upload'),
     paneQuickadd: document.getElementById('pane-quickadd'),
     packGrid: document.getElementById('pack-grid'),
-    btnLoadSelectedPacks: document.getElementById('btn-load-selected-packs'),
+    packReadyStatus: document.getElementById('pack-ready-status'),
     btnSelectAllPacks: document.getElementById('btn-select-all-packs'),
+    btnClearPacks: document.getElementById('btn-clear-packs'),
+    btnCustomizePackCompanies: document.getElementById('btn-customize-pack-companies'),
     csvDropzone: document.getElementById('csv-dropzone'),
     csvFileInput: document.getElementById('csv-file-input'),
     btnBrowseCsv: document.getElementById('btn-browse-csv'),
@@ -254,17 +264,7 @@
   }
 
   function initTheme() {
-    const saved = localStorage.getItem(STORAGE_THEME);
-    const theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    applyTheme(theme);
-  }
-
-  function applyTheme(theme) {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem(STORAGE_THEME, theme);
-    const dark = theme === 'dark';
-    els.iconMoon.style.display = dark ? 'none' : 'block';
-    els.iconSun.style.display = dark ? 'block' : 'none';
+    document.documentElement.setAttribute('data-theme', 'dark');
   }
 
   // Viewport-clamped contextual info popovers
@@ -298,16 +298,58 @@
     });
   }
 
+  function saveProfilePrefs() {
+    if (!state.profile) return;
+    try {
+      const compactProfile = {
+        ...state.profile,
+        rawText: (state.profile.rawText || '').slice(0, 6000)
+      };
+      saveJson(STORAGE_PROFILE_PREFS, {
+        profile: compactProfile,
+        detectedSkillChips: state.detectedSkillChips,
+        selectedSkillChips: Array.from(state.selectedSkillChips),
+        suggestedSkills: state.suggestedSkills,
+        selectedTracks: Array.from(state.selectedTracks),
+        customKeywords: state.customKeywords,
+        city: els.criteriaLocations?.value || '',
+        modeRemote: els.modeRemote ? els.modeRemote.checked : true,
+        modeHybrid: els.modeHybrid ? els.modeHybrid.checked : true,
+        modeOnsite: els.modeOnsite ? els.modeOnsite.checked : false,
+        strict: els.criteriaStrict ? els.criteriaStrict.checked : true,
+        intl: els.criteriaIntl ? els.criteriaIntl.checked : false,
+        savedAt: Date.now()
+      });
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  function clearProfilePrefs() {
+    localStorage.removeItem(STORAGE_PROFILE_PREFS);
+  }
+
+  function restoreProfilePrefs() {
+    const saved = loadJson(STORAGE_PROFILE_PREFS, null);
+    if (!saved || !saved.profile) return false;
+    applyResumeProfile(saved.profile, saved);
+    return true;
+  }
+
   // Step 1: Resume state rendering
-  function applyResumeProfile(profile) {
+  function applyResumeProfile(profile, savedPrefs = null) {
     state.profile = profile;
-    state.selectedTracks = new Set(profile.suggestedTracks || []);
+    state.selectedTracks = new Set(
+      savedPrefs && Array.isArray(savedPrefs.selectedTracks)
+        ? savedPrefs.selectedTracks
+        : (profile.suggestedTracks || [])
+    );
     els.resumeError.hidden = true;
     els.resumeDropzone.hidden = true;
     els.profilePreview.hidden = false;
     els.cardStep1.classList.add('is-ready');
     els.step1Badge.textContent = '✓';
-    els.resumeStatusTag.textContent = 'Parsed';
+    els.resumeStatusTag.textContent = savedPrefs ? 'Restored' : 'Parsed';
     els.resumeStatusTag.classList.add('ready');
 
     els.profName.textContent = profile.candidateName || 'Candidate';
@@ -315,21 +357,54 @@
     if (profile.portfolioUrl) metaParts.push(profile.portfolioUrl);
     els.profMeta.textContent = metaParts.filter(Boolean).join(' · ');
 
-    const skillChips = [...(profile.skills || [])];
-    for (const term of (profile.dynamicTerms || [])) {
-      if (skillChips.length >= 12) break;
-      const pretty = term.length <= 4 ? term.toUpperCase() : term.replace(/\b\w/g, (c) => c.toUpperCase());
-      if (!skillChips.some((s) => s.toLowerCase().includes(term.toLowerCase()))) {
-        skillChips.push(pretty);
+    if (els.profIndustries) {
+      const inds = profile.detectedIndustries || [];
+      if (inds.length) {
+        els.profIndustries.innerHTML = inds.slice(0, 3).map((ind) => `<span class="industry-pill">${esc(ind.shortLabel || ind.label)}</span>`).join('');
+        els.profIndustries.hidden = false;
+      } else {
+        els.profIndustries.hidden = true;
       }
     }
-    state.detectedSkillChips = skillChips.slice(0, 12);
-    state.selectedSkillChips = new Set(state.detectedSkillChips);
-    renderSkillPicker();
 
-    const citiesOnly = (profile.preferredLocations || []).filter((p) => !/remote/i.test(p));
-    els.criteriaLocations.value = citiesOnly[0] || (profile.location && !/remote|united states/i.test(profile.location) ? profile.location : '');
+    if (savedPrefs && Array.isArray(savedPrefs.detectedSkillChips) && savedPrefs.detectedSkillChips.length) {
+      state.detectedSkillChips = savedPrefs.detectedSkillChips;
+      state.selectedSkillChips = new Set(savedPrefs.selectedSkillChips || savedPrefs.detectedSkillChips);
+      state.suggestedSkills = Array.isArray(savedPrefs.suggestedSkills) ? savedPrefs.suggestedSkills : (profile.suggestedSkills || []);
+    } else {
+      const skillChips = [...(profile.skills || [])];
+      for (const term of (profile.dynamicTerms || [])) {
+        if (skillChips.length >= 12) break;
+        const pretty = term.length <= 4 ? term.toUpperCase() : term.replace(/\b\w/g, (c) => c.toUpperCase());
+        if (!skillChips.some((s) => s.toLowerCase().includes(term.toLowerCase()))) {
+          skillChips.push(pretty);
+        }
+      }
+      state.detectedSkillChips = skillChips.slice(0, 12);
+      state.selectedSkillChips = new Set(state.detectedSkillChips);
+      state.suggestedSkills = [...(profile.suggestedSkills || [])];
+    }
+    state.customKeywords = savedPrefs && Array.isArray(savedPrefs.customKeywords) ? [...savedPrefs.customKeywords] : [];
+
+    renderSkillPicker();
+    renderSuggestedSkills();
+    renderKeywordChips();
+
+    if (savedPrefs) {
+      els.criteriaLocations.value = savedPrefs.city ?? '';
+      if (els.modeRemote) els.modeRemote.checked = savedPrefs.modeRemote !== false;
+      if (els.modeHybrid) els.modeHybrid.checked = savedPrefs.modeHybrid !== false;
+      if (els.modeOnsite) els.modeOnsite.checked = Boolean(savedPrefs.modeOnsite);
+      if (els.criteriaStrict) els.criteriaStrict.checked = savedPrefs.strict !== false;
+      if (els.criteriaIntl) els.criteriaIntl.checked = Boolean(savedPrefs.intl);
+    } else {
+      const citiesOnly = (profile.preferredLocations || []).filter((p) => !/remote/i.test(p));
+      els.criteriaLocations.value = citiesOnly[0] || (profile.location && !/remote|united states/i.test(profile.location) ? profile.location : '');
+      saveProfilePrefs();
+    }
+
     renderTrackPicker();
+    renderCompanyPacks();
     updateRunButton();
   }
 
@@ -342,6 +417,87 @@
       const on = state.selectedSkillChips.has(s);
       return `<button type="button" class="skill-chip skill-toggle${on ? ' selected' : ''}" data-pick-skill="${esc(s)}" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(s)}</button>`;
     }).join('');
+  }
+
+  function renderSuggestedSkills() {
+    if (!els.suggestedSkillsWrap || !els.suggestedSkillsList) return;
+    const existingLow = new Set(state.detectedSkillChips.map((s) => s.toLowerCase()));
+    const visible = (state.suggestedSkills || []).filter((s) => !existingLow.has(s.toLowerCase()));
+    if (!visible.length) {
+      els.suggestedSkillsWrap.hidden = true;
+      return;
+    }
+    els.suggestedSkillsWrap.hidden = false;
+    els.suggestedSkillsList.innerHTML = visible.map((s) => `
+      <button type="button" class="skill-suggest-chip" data-add-suggested-skill="${esc(s)}">+ ${esc(s)}</button>
+    `).join('');
+  }
+
+  function renderKeywordChips() {
+    if (!els.keywordChipList) return;
+    if (!state.customKeywords.length) {
+      els.keywordChipList.hidden = true;
+      els.keywordChipList.innerHTML = '';
+      return;
+    }
+    els.keywordChipList.hidden = false;
+    els.keywordChipList.innerHTML = state.customKeywords.map((kw) => `
+      <button type="button" class="keyword-chip" data-remove-keyword="${esc(kw)}" title="Click to remove">${esc(kw)} <span aria-hidden="true">×</span></button>
+    `).join('');
+  }
+
+  function addKeywordFromInput() {
+    if (!els.criteriaKeywords) return;
+    const raw = els.criteriaKeywords.value.trim();
+    if (!raw) return;
+    const parts = raw.split(',').map((s) => s.trim()).filter(Boolean);
+    let added = 0;
+    for (const part of parts) {
+      if (!state.customKeywords.some((k) => k.toLowerCase() === part.toLowerCase())) {
+        state.customKeywords.push(part);
+        added++;
+      }
+    }
+    els.criteriaKeywords.value = '';
+    if (added > 0) {
+      renderKeywordChips();
+      saveProfilePrefs();
+    }
+  }
+
+  async function importLinkedInSkillsCsv(file) {
+    try {
+      const text = await file.text();
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const parsedSkills = [];
+      for (const line of lines) {
+        // Strip surrounding CSV quotes & skip header row
+        const clean = line.replace(/^"(.*)"$/, '$1').split(',')[0].trim();
+        if (!clean || clean.length < 2 || clean.length > 60) continue;
+        if (/^(name|skill|skills)$/i.test(clean)) continue;
+        parsedSkills.push(clean);
+      }
+      if (!parsedSkills.length) {
+        showToast('No skills found in that CSV — upload LinkedIn\'s Skills.csv file');
+        return;
+      }
+      let added = 0;
+      const existingLow = new Set(state.detectedSkillChips.map((s) => s.toLowerCase()));
+      for (const sk of parsedSkills.slice(0, 35)) {
+        if (!existingLow.has(sk.toLowerCase())) {
+          existingLow.add(sk.toLowerCase());
+          state.detectedSkillChips.push(sk);
+          state.selectedSkillChips.add(sk);
+          added++;
+        }
+      }
+      renderSkillPicker();
+      renderSuggestedSkills();
+      saveProfilePrefs();
+      showToast(`Imported ${added} new skills from ${file.name} (strictly in your browser)`);
+    } catch {
+      showToast('Could not read Skills CSV file');
+    }
   }
 
   function renderTrackPicker() {
@@ -405,6 +561,7 @@
     if (els.paneUpload) els.paneUpload.hidden = tab !== 'upload';
     if (els.paneQuickadd) els.paneQuickadd.hidden = tab !== 'quickadd';
     els.csvError.hidden = true;
+    updateRunButton();
   }
 
   function renderCompanyPacks() {
@@ -413,10 +570,21 @@
       els.packGrid.innerHTML = '<p class="pack-intro">Loading verified live employer packs...</p>';
       return;
     }
-    els.packGrid.innerHTML = state.companyPacks.map((p) => {
+
+    const recIds = state.profile?.recommendedPackIds || [];
+    const recRank = new Map(recIds.map((id, idx) => [id, idx]));
+    const orderedPacks = [...state.companyPacks].sort((a, b) => {
+      const ra = recRank.has(a.id) ? recRank.get(a.id) : 999;
+      const rb = recRank.has(b.id) ? recRank.get(b.id) : 999;
+      return ra - rb;
+    });
+
+    els.packGrid.innerHTML = orderedPacks.map((p) => {
       const sel = state.selectedPackIds.has(p.id);
+      const isRec = recRank.has(p.id) && recRank.get(p.id) < 2;
       return `
         <button type="button" class="pack-card${sel ? ' selected' : ''}" data-pack-id="${esc(p.id)}">
+          ${isRec ? '<span class="pack-rec-badge">Recommended for you</span>' : ''}
           <div class="pack-card-top">
             <span>${sel ? '✓ ' : ''}${esc(p.label)}</span>
             <span class="pack-count">${p.count} live</span>
@@ -431,15 +599,18 @@
         .filter((p) => state.selectedPackIds.has(p.id))
         .flatMap((p) => p.companies.map((c) => c.companyKey))
     ).size;
-    if (els.btnLoadSelectedPacks) {
-      els.btnLoadSelectedPacks.disabled = totalPicked === 0;
-      els.btnLoadSelectedPacks.textContent = totalPicked > 0
-        ? `Load ${totalPicked} live companies`
-        : 'Select at least 1 pack above';
+
+    if (els.packReadyStatus) {
+      els.packReadyStatus.classList.toggle('is-ready', totalPicked > 0);
+      els.packReadyStatus.textContent = totalPicked > 0
+        ? `✓ ${totalPicked} live companies ready to scan`
+        : 'Select 1+ industry packs above';
     }
+    if (els.btnClearPacks) els.btnClearPacks.hidden = totalPicked === 0;
+    if (els.btnCustomizePackCompanies) els.btnCustomizePackCompanies.hidden = totalPicked === 0;
   }
 
-  function loadSelectedPacks() {
+  function syncPacksToNetwork(openPicker = false) {
     const byKey = new Map();
     for (const p of state.companyPacks) {
       if (!state.selectedPackIds.has(p.id)) continue;
@@ -448,8 +619,20 @@
       }
     }
     const companies = Array.from(byKey.values());
-    if (!companies.length) return;
-    applyNetworkData({
+    if (!companies.length) {
+      if (state.network?.sourceFormat === 'industry_packs') {
+        state.network = null;
+        state.selectedCompanyKeys.clear();
+        els.cardStep2.classList.remove('is-ready');
+        els.step2Badge.textContent = '2';
+        els.csvStatusTag.textContent = 'Choose mode';
+        els.csvStatusTag.classList.remove('ready');
+      }
+      updateRunButton();
+      return;
+    }
+
+    const netObj = {
       sourceFormat: 'industry_packs',
       totalContacts: 0,
       totalCompanies: companies.length,
@@ -459,8 +642,22 @@
       rebrandNotes: [],
       contacts: [],
       companies
-    });
-    showToast(`Loaded ${companies.length} verified live employers — ready to scan!`);
+    };
+
+    if (openPicker) {
+      applyNetworkData(netObj);
+      return;
+    }
+
+    // Silently populate state.network & unlock Run Live immediately while keeping pack cards visible!
+    state.network = netObj;
+    state.selectedCompanyKeys = new Set(companies.map((c) => c.companyKey));
+    els.csvError.hidden = true;
+    els.cardStep2.classList.add('is-ready');
+    els.step2Badge.textContent = '✓';
+    els.csvStatusTag.textContent = `${companies.length} live`;
+    els.csvStatusTag.classList.add('ready');
+    updateRunButton();
   }
 
   function renderStrippedContactsTagger(unmapped) {
@@ -508,11 +705,11 @@
     }
   }
 
-  async function loadQuickAddCompanies() {
+  async function loadQuickAddCompanies(silent = false) {
     const text = (els.quickaddInput?.value || '').trim();
     if (!text) {
-      showToast('Enter at least one company name (one per line)');
-      return;
+      if (!silent) showToast('Enter at least one company name (one per line)');
+      return false;
     }
     els.csvError.hidden = true;
     els.csvStatusTag.textContent = 'Loading...';
@@ -523,11 +720,15 @@
         body: JSON.stringify({ text })
       }));
       applyNetworkData(data);
-      showToast(`Loaded ${data.employerCompanies} target ${data.employerCompanies === 1 ? 'company' : 'companies'}`);
+      if (!silent) {
+        showToast(`Loaded ${data.employerCompanies} target ${data.employerCompanies === 1 ? 'company' : 'companies'}`);
+      }
+      return true;
     } catch (err) {
       els.csvStatusTag.textContent = 'Error';
       els.csvError.textContent = err.message;
       els.csvError.hidden = false;
+      return false;
     }
   }
 
@@ -667,21 +868,30 @@
     }
   }
 
+  function quickAddLinesCount() {
+    if (state.step2Tab !== 'quickadd' || !els.networkPreview.hidden) return 0;
+    const raw = (els.quickaddInput?.value || '').trim();
+    if (!raw) return 0;
+    return raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).length;
+  }
+
   function updateRunButton() {
     // Hide the demo CTA once the user has uploaded their own resume or CSV so they never click it by mistake
     if (els.demoCtaRow) {
       els.demoCtaRow.hidden = Boolean(state.profile || state.network);
     }
-    const ready = Boolean(state.profile && state.network && state.selectedCompanyKeys.size > 0);
+    const qaLines = quickAddLinesCount();
+    const hasStep2 = Boolean((state.network && state.selectedCompanyKeys.size > 0) || qaLines > 0);
+    const ready = Boolean(state.profile && hasStep2);
     els.btnRunScan.disabled = !ready;
-    if (!state.profile && !state.network) {
-      els.runScanLabel.textContent = 'Upload resume & CSV to run live scan';
+    if (!state.profile && !hasStep2) {
+      els.runScanLabel.textContent = 'Upload resume & pick companies to scan';
     } else if (!state.profile) {
       els.runScanLabel.textContent = 'Upload your resume (Step 1) to continue';
-    } else if (!state.network || state.selectedCompanyKeys.size === 0) {
-      els.runScanLabel.textContent = 'Select at least 1 company (Step 2) to scan';
+    } else if (!hasStep2) {
+      els.runScanLabel.textContent = 'Select 1+ industry pack or company (Step 2) to scan';
     } else {
-      const n = state.selectedCompanyKeys.size;
+      const n = (state.network && state.selectedCompanyKeys.size > 0 && qaLines === 0) ? state.selectedCompanyKeys.size : qaLines;
       const who = state.profile.candidateName && state.profile.candidateName !== 'Candidate' ? ` for ${state.profile.candidateName}` : '';
       els.runScanLabel.textContent = `Run live ATS scan${who} (${n} ${n === 1 ? 'company' : 'companies'})`;
     }
@@ -935,21 +1145,40 @@
       baseStrongRoles = prevMerged.funnel.strongFitRoles || 0;
       baseStretchRoles = prevMerged.funnel.stretchFitRoles || 0;
     } else {
-      if (!state.profile || !state.network) return;
-      // Respect any skills/keywords the user toggled off in Step 1
-      const activeLower = new Set(Array.from(state.selectedSkillChips).map((s) => s.toLowerCase()));
+      if (!state.profile) return;
+      // If user typed companies in Quick-Add without clicking Preview, parse them automatically!
+      if (quickAddLinesCount() > 0) {
+        const ok = await loadQuickAddCompanies(true);
+        if (!ok) return;
+      }
+      if (!state.network) return;
+      // Respect toggled-off skills AND include user-added suggested/LinkedIn skills!
+      const activeSkills = Array.from(state.selectedSkillChips);
+      const activeLower = new Set(activeSkills.map((s) => s.toLowerCase()));
       const droppedLower = new Set(
         state.detectedSkillChips
           .filter((s) => !state.selectedSkillChips.has(s))
           .map((s) => s.toLowerCase())
       );
+      const baseSkills = (state.profile.skills || []).filter((s) => !droppedLower.has(s.toLowerCase()));
+      const baseTerms = (state.profile.dynamicTerms || []).filter((t) => !droppedLower.has(t.toLowerCase()));
+      // Any newly added skills (from + Suggested or LinkedIn Skills.csv) flow into dynamicTerms too so matcher boosts them
+      for (const sk of activeSkills) {
+        if (!baseSkills.some((b) => b.toLowerCase() === sk.toLowerCase())) {
+          baseSkills.push(sk);
+        }
+        const skLow = sk.toLowerCase();
+        if (!baseTerms.some((t) => t.toLowerCase() === skLow)) {
+          baseTerms.push(skLow);
+        }
+      }
       profile = {
         ...state.profile,
-        skills: (state.profile.skills || []).filter((s) => !droppedLower.has(s.toLowerCase())),
-        dynamicTerms: (state.profile.dynamicTerms || []).filter((t) => !droppedLower.has(t.toLowerCase()))
+        skills: baseSkills,
+        dynamicTerms: baseTerms
       };
       if (activeLower.size > 0 && !profile.skills.length) {
-        profile.skills = Array.from(state.selectedSkillChips);
+        profile.skills = activeSkills;
       }
       employers = (state.network.companies || []).filter(
         (c) => !c.isAgency && state.selectedCompanyKeys.has(c.companyKey)
@@ -969,7 +1198,8 @@
         showToast('Select at least one work style (Remote, Hybrid, or On-site)');
         return;
       }
-      const customKeywords = els.criteriaKeywords.value.split(',').map((s) => s.trim()).filter(Boolean);
+      const typedKeywords = els.criteriaKeywords.value.split(',').map((s) => s.trim()).filter(Boolean);
+      const customKeywords = Array.from(new Set([...state.customKeywords, ...typedKeywords]));
       criteria = {
         tracks: Array.from(state.selectedTracks),
         locations,
@@ -1281,9 +1511,26 @@
     const p = state.profile || {};
     els.funnelCandidateBadge.textContent = `${p.candidateName || 'Candidate'} · ${p.seniorityLabel || ''} · ${state.scanResult.llmUsed ? 'Gemini-enhanced' : 'Instant Rubric Scorer'}`;
 
+    const hasUploadedContacts = (state.scanResult.contacts || []).length > 0 || (f.warmRecruiterJobs + f.warmLeaderJobs + f.warmPeerJobs) > 0;
+    const warmCard = hasUploadedContacts
+      ? {
+          kicker: 'Warm Intro Paths Ready',
+          num: f.warmRecruiterJobs + f.warmLeaderJobs + f.warmPeerJobs,
+          sub: `${f.warmRecruiterJobs} Recruiter · ${f.warmLeaderJobs} Leader · ${f.warmPeerJobs} Peer`,
+          action: 'recruiter',
+          highlight: false
+        }
+      : {
+          kicker: '1st-Degree LinkedIn Lookup',
+          num: '1-Click',
+          sub: 'Click "See my 1st-degree" on any job card — or upload Contacts CSV',
+          action: 'all',
+          highlight: false
+        };
+
     const cards = [
       {
-        kicker: '1st-Degree Network Checked',
+        kicker: hasUploadedContacts ? '1st-Degree Network Checked' : 'Live Company Boards Checked',
         num: f.totalOpenRolesChecked.toLocaleString(),
         sub: `Across ${f.supportedAtsCompanies} live ATS boards (${f.gatedOrUnsupportedCompanies} gated)`,
         action: 'all',
@@ -1304,13 +1551,7 @@
         action: 'strong',
         highlight: true
       },
-      {
-        kicker: 'Warm Intro Paths Ready',
-        num: f.warmRecruiterJobs + f.warmLeaderJobs + f.warmPeerJobs,
-        sub: `${f.warmRecruiterJobs} Recruiter · ${f.warmLeaderJobs} Leader · ${f.warmPeerJobs} Peer`,
-        action: 'recruiter',
-        highlight: false
-      }
+      warmCard
     ];
 
     els.funnelGrid.innerHTML = cards.map((c) => `
@@ -1445,9 +1686,12 @@
       <button type="button" class="pill${state.filterLocations.has(l.id) ? ' active' : ''}" data-loc-pill="${l.id}">${l.label}</button>
     `).join('');
 
-    els.statusFilterPills.innerHTML = STATUS_OPTIONS.map((s) => `
-      <button type="button" class="pill${state.filterStatuses.has(s.id) ? ' active' : ''}" data-st-pill="${s.id}">${s.label}</button>
-    `).join('');
+    const passedCount = (state.scanResult.jobs || []).filter((j) => getStatus(j.id) === 'pass').length;
+    els.statusFilterPills.innerHTML =
+      `<button type="button" class="pill pill-hide-pass${state.hidePassed ? ' active' : ''}" data-hide-passed>${state.hidePassed ? '✓ ' : ''}Hide Passed (${passedCount})</button>` +
+      STATUS_OPTIONS.map((s) => `
+        <button type="button" class="pill${state.filterStatuses.has(s.id) ? ' active' : ''}" data-st-pill="${s.id}">${s.label}</button>
+      `).join('');
 
     // Active chart cross-filter chips
     const chips = [];
@@ -1481,7 +1725,9 @@
 
       if (state.filterLocations.size > 0 && !state.filterLocations.has(j.locationBucket)) return false;
 
-      if (state.filterStatuses.size > 0 && !state.filterStatuses.has(getStatus(j.id))) return false;
+      const jStatus = getStatus(j.id);
+      if (state.hidePassed && !state.filterStatuses.has('pass') && jStatus === 'pass') return false;
+      if (state.filterStatuses.size > 0 && !state.filterStatuses.has(jStatus)) return false;
 
       if (q) {
         const blob = [
@@ -1594,6 +1840,8 @@
                 <div class="job-meta-row">
                   <span class="meta-badge ${locCls}">${esc(j.location)}</span>
                   <span class="meta-badge">${esc(j.trackLabel)}</span>
+                  ${j.industryFit === 'match' && j.industryBadge ? `<span class="meta-badge ind-match">✓ ${esc(j.industryBadge)}</span>` : ''}
+                  ${j.industryFit === 'stretch' && j.industryBadge ? `<span class="meta-badge ind-stretch">⚠ ${esc(j.industryBadge)}</span>` : ''}
                 </div>
                 <p class="job-rationale">${esc(j.rationale)}</p>
                 <div class="skills-row">
@@ -1656,7 +1904,9 @@
             if (!state.filterWarmPaths.has(mapType)) return false;
           }
         }
-        if (state.filterStatuses.size > 0 && !state.filterStatuses.has(getStatus(c.id))) return false;
+        const cStatus = getStatus(c.id);
+        if (state.hidePassed && !state.filterStatuses.has('pass') && cStatus === 'pass') return false;
+        if (state.filterStatuses.size > 0 && !state.filterStatuses.has(cStatus)) return false;
         if (q) {
           const blob = `${c.name} ${c.company} ${c.position} ${(c.matchedRoles || []).map((r) => r.title).join(' ')}`.toLowerCase();
           if (!blob.includes(q)) return false;
@@ -1767,6 +2017,7 @@
     state.filterWarmPaths.clear();
     state.filterLocations.clear();
     state.filterStatuses.clear();
+    state.hidePassed = false;
     state.search = '';
     els.explorerSearch.value = '';
   }
@@ -1794,12 +2045,13 @@
   function exportJobsCsv() {
     if (!state.scanResult) return;
     const jobs = getFilteredJobs();
-    const header = ['Fit Score', 'Fit Tier', 'Company', 'Job Title', 'Direct Job URL', 'Location', 'Track', 'Matched Skills', 'Potential Gaps', 'Personally Known Contacts', '1st-Degree Contacts', 'Outreach Status', 'Direct Outreach Draft'];
+    const header = ['Fit Score', 'Fit Tier', 'Industry Fit', 'Company', 'Job Title', 'Direct Job URL', 'Location', 'Track', 'Matched Skills', 'Potential Gaps', 'Personally Known Contacts', '1st-Degree Contacts', 'Outreach Status', 'Direct Outreach Draft'];
     const lines = [header.map(csvCell).join(',')];
     for (const j of jobs) {
       lines.push([
         `${j.fitScore}%`,
         j.fitLabel,
+        j.industryBadge || 'General',
         j.companyName,
         j.title,
         j.url,
@@ -1842,9 +2094,16 @@
   }
 
   function bindEvents() {
-    els.btnThemeToggle.addEventListener('click', () => {
-      applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
-    });
+    if (els.brandHome) {
+      els.brandHome.addEventListener('click', (e) => {
+        if (state.scanResult && !els.resultsDashboard.hidden) {
+          e.preventDefault();
+          els.setupWorkspace.hidden = false;
+          renderResumeBanner();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+    }
 
     els.btnLoadDemo.addEventListener('click', runDemoScan);
     els.btnRunScan.addEventListener('click', () => runLiveScan(null));
@@ -1918,6 +2177,12 @@
       els.resumeStatusTag.textContent = 'Waiting';
       els.resumeStatusTag.classList.remove('ready');
       state.profile = null;
+      state.detectedSkillChips = [];
+      state.selectedSkillChips.clear();
+      state.suggestedSkills = [];
+      state.customKeywords = [];
+      clearProfilePrefs();
+      renderCompanyPacks();
       updateRunButton();
     });
     els.profSkills.addEventListener('click', (e) => {
@@ -1927,6 +2192,56 @@
       if (state.selectedSkillChips.has(skill)) state.selectedSkillChips.delete(skill);
       else state.selectedSkillChips.add(skill);
       renderSkillPicker();
+      saveProfilePrefs();
+    });
+    if (els.suggestedSkillsList) {
+      els.suggestedSkillsList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-add-suggested-skill]');
+        if (!btn) return;
+        const sk = btn.dataset.addSuggestedSkill;
+        if (!state.detectedSkillChips.some((s) => s.toLowerCase() === sk.toLowerCase())) {
+          state.detectedSkillChips.push(sk);
+        }
+        state.selectedSkillChips.add(sk);
+        state.suggestedSkills = state.suggestedSkills.filter((s) => s.toLowerCase() !== sk.toLowerCase());
+        renderSkillPicker();
+        renderSuggestedSkills();
+        saveProfilePrefs();
+        showToast(`Added "${sk}" to your profile skills`);
+      });
+    }
+    if (els.btnImportSkillsCsv && els.skillsCsvInput) {
+      els.btnImportSkillsCsv.addEventListener('click', () => els.skillsCsvInput.click());
+      els.skillsCsvInput.addEventListener('change', (e) => {
+        const f = e.target.files?.[0];
+        if (f) importLinkedInSkillsCsv(f);
+        els.skillsCsvInput.value = '';
+      });
+    }
+    if (els.criteriaKeywords) {
+      els.criteriaKeywords.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ',') {
+          e.preventDefault();
+          addKeywordFromInput();
+        }
+      });
+    }
+    if (els.btnAddKeyword) {
+      els.btnAddKeyword.addEventListener('click', addKeywordFromInput);
+    }
+    if (els.keywordChipList) {
+      els.keywordChipList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-remove-keyword]');
+        if (!btn) return;
+        const kw = btn.dataset.removeKeyword;
+        state.customKeywords = state.customKeywords.filter((k) => k !== kw);
+        renderKeywordChips();
+        saveProfilePrefs();
+      });
+    }
+    [els.criteriaLocations, els.modeRemote, els.modeHybrid, els.modeOnsite, els.criteriaStrict, els.criteriaIntl].forEach((el) => {
+      if (!el) return;
+      el.addEventListener('change', saveProfilePrefs);
     });
     els.criteriaTracks.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-pick-track]');
@@ -1935,6 +2250,7 @@
       if (state.selectedTracks.has(id)) state.selectedTracks.delete(id);
       else state.selectedTracks.add(id);
       renderTrackPicker();
+      saveProfilePrefs();
     });
 
     // Step 2 events
@@ -1952,13 +2268,26 @@
         if (state.selectedPackIds.has(pid)) state.selectedPackIds.delete(pid);
         else state.selectedPackIds.add(pid);
         renderCompanyPacks();
+        syncPacksToNetwork(false);
       });
     }
-    if (els.btnLoadSelectedPacks) els.btnLoadSelectedPacks.addEventListener('click', loadSelectedPacks);
     if (els.btnSelectAllPacks) {
       els.btnSelectAllPacks.addEventListener('click', () => {
         state.selectedPackIds = new Set(state.companyPacks.map((p) => p.id));
         renderCompanyPacks();
+        syncPacksToNetwork(false);
+      });
+    }
+    if (els.btnClearPacks) {
+      els.btnClearPacks.addEventListener('click', () => {
+        state.selectedPackIds.clear();
+        renderCompanyPacks();
+        syncPacksToNetwork(false);
+      });
+    }
+    if (els.btnCustomizePackCompanies) {
+      els.btnCustomizePackCompanies.addEventListener('click', () => {
+        syncPacksToNetwork(true);
       });
     }
     if (els.btnApplyTaggedContacts) els.btnApplyTaggedContacts.addEventListener('click', applyTaggedContacts);
@@ -1969,11 +2298,15 @@
         setStep2Tab('packs');
       });
     }
-    if (els.btnLoadQuickadd) els.btnLoadQuickadd.addEventListener('click', loadQuickAddCompanies);
+    if (els.btnLoadQuickadd) els.btnLoadQuickadd.addEventListener('click', () => loadQuickAddCompanies(false));
+    if (els.quickaddInput) {
+      els.quickaddInput.addEventListener('input', updateRunButton);
+    }
     if (els.btnFillQuickaddSample) {
       els.btnFillQuickaddSample.addEventListener('click', () => {
         if (els.quickaddInput) {
           els.quickaddInput.value = 'CrowdStrike - Alex Rivera (Director)\nCloudflare\nSalesforce\nZscaler\nCisco';
+          updateRunButton();
         }
       });
     }
@@ -1993,6 +2326,8 @@
       els.csvStatusTag.classList.remove('ready');
       state.network = null;
       state.selectedCompanyKeys.clear();
+      state.selectedPackIds.clear();
+      renderCompanyPacks();
       updateRunButton();
     });
     els.companySearchInput.addEventListener('input', (e) => {
@@ -2101,6 +2436,11 @@
     });
 
     els.statusFilterPills.addEventListener('click', (e) => {
+      if (e.target.closest('[data-hide-passed]')) {
+        state.hidePassed = !state.hidePassed;
+        renderDashboard();
+        return;
+      }
       const btn = e.target.closest('[data-st-pill]');
       if (!btn) return;
       const v = btn.dataset.stPill;
@@ -2224,7 +2564,8 @@
       if (!sel) return;
       saveEdit(sel.dataset.statusKey, { status: sel.value });
       sel.dataset.status = sel.value;
-      if (state.filterStatuses.size > 0) renderExplorerContent();
+      renderExplorerControls();
+      if (state.filterStatuses.size > 0 || state.hidePassed) renderExplorerContent();
     });
 
     function openVideoModal() {
@@ -2259,16 +2600,17 @@
     function clearLocalBrowserData() {
       localStorage.removeItem(STORAGE_EDITS);
       localStorage.removeItem(STORAGE_KNOWN);
+      clearProfilePrefs();
       clearSavedScan();
-      state.outreachEdits = {};
+      state.edits = {};
       state.knownContacts = new Set();
       if (state.scanResult) {
-        updateOutreachBadge();
+        updateNavContacted();
         renderExplorerControls();
         renderExplorerContent();
       }
       closePrivacyModal();
-      showToast('Cleared all saved scan progress, checkboxes, and notes from your browser');
+      showToast('Cleared all saved profile preferences, scan progress, checkboxes, and notes from your browser');
     }
 
     if (els.btnOpenPrivacyNav) els.btnOpenPrivacyNav.addEventListener('click', () => openPrivacyModal(false));
@@ -2308,10 +2650,12 @@
       const packsData = await packsRes.json();
       state.tracks = tracksData.tracks || [];
       state.companyPacks = packsData.packs || [];
+      restoreProfilePrefs();
       renderCompanyPacks();
     } catch {
       state.tracks = [];
       state.companyPacks = [];
+      restoreProfilePrefs();
     }
   }
 

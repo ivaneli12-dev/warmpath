@@ -1,0 +1,1403 @@
+(() => {
+  'use strict';
+
+  const STORAGE_THEME = 'warmpath.v1.theme';
+  const STORAGE_EDITS = 'warmpath.v1.outreachEdits';
+
+  const CTYPE_LABELS = {
+    recruiter: 'Recruiter',
+    hiring_leader: 'Hiring Leader',
+    peer: 'Peer Referrer',
+    agency: 'Agency',
+    other: 'Contact'
+  };
+
+  const STATUS_OPTIONS = [
+    { id: 'to_review', label: 'To review' },
+    { id: 'queued', label: 'Queued' },
+    { id: 'sent', label: 'Sent' },
+    { id: 'replied', label: 'Replied' },
+    { id: 'pass', label: 'Pass' }
+  ];
+
+  const state = {
+    tracks: [],
+    profile: null,
+    selectedTracks: new Set(),
+    network: null,
+    selectedCompanyKeys: new Set(),
+    companySearch: '',
+    scanResult: null,
+    viewMode: 'jobs', // 'jobs' | 'contacts'
+    fitTab: 'all', // 'all' | 'strong' | 'stretch' | 'low'
+    filterTrack: null,
+    filterCompany: null,
+    filterWarmPaths: new Set(), // 'recruiter' | 'leader' | 'peer'
+    filterLocations: new Set(), // 'local' | 'remote_us' | 'other'
+    filterStatuses: new Set(),
+    search: '',
+    sortBy: 'fit',
+    openDrawers: new Set(),
+    edits: loadJson(STORAGE_EDITS, {})
+  };
+
+  const els = {
+    setupWorkspace: document.getElementById('setup-workspace'),
+    btnToggleSetup: document.getElementById('btn-toggle-setup'),
+    exportDropdown: document.getElementById('export-dropdown'),
+    btnExportMenu: document.getElementById('btn-export-menu'),
+    btnExportCsv: document.getElementById('btn-export-csv'),
+    btnExportJson: document.getElementById('btn-export-json'),
+    btnPrintPdf: document.getElementById('btn-print-pdf'),
+    navOutreachBadge: document.getElementById('nav-outreach-badge'),
+    btnThemeToggle: document.getElementById('btn-theme-toggle'),
+    iconMoon: document.getElementById('icon-moon'),
+    iconSun: document.getElementById('icon-sun'),
+    btnLoadDemo: document.getElementById('btn-load-demo'),
+
+    // Step 1
+    cardStep1: document.getElementById('card-step-1'),
+    step1Badge: document.getElementById('step-1-badge'),
+    resumeStatusTag: document.getElementById('resume-status-tag'),
+    resumeDropzone: document.getElementById('resume-dropzone'),
+    resumeFileInput: document.getElementById('resume-file-input'),
+    btnBrowseResume: document.getElementById('btn-browse-resume'),
+    btnTogglePasteResume: document.getElementById('btn-toggle-paste-resume'),
+    resumePasteBox: document.getElementById('resume-paste-box'),
+    resumePasteInput: document.getElementById('resume-paste-input'),
+    btnParsePastedResume: document.getElementById('btn-parse-pasted-resume'),
+    resumeError: document.getElementById('resume-error'),
+    profilePreview: document.getElementById('profile-preview'),
+    profName: document.getElementById('prof-name'),
+    profMeta: document.getElementById('prof-meta'),
+    profSkills: document.getElementById('prof-skills'),
+    criteriaTracks: document.getElementById('criteria-tracks'),
+    criteriaLocations: document.getElementById('criteria-locations'),
+    criteriaKeywords: document.getElementById('criteria-keywords'),
+    criteriaIntl: document.getElementById('criteria-intl'),
+    btnReplaceResume: document.getElementById('btn-replace-resume'),
+
+    // Step 2
+    cardStep2: document.getElementById('card-step-2'),
+    step2Badge: document.getElementById('step-2-badge'),
+    csvStatusTag: document.getElementById('csv-status-tag'),
+    csvDropzone: document.getElementById('csv-dropzone'),
+    csvFileInput: document.getElementById('csv-file-input'),
+    btnBrowseCsv: document.getElementById('btn-browse-csv'),
+    btnTogglePasteCsv: document.getElementById('btn-toggle-paste-csv'),
+    csvPasteBox: document.getElementById('csv-paste-box'),
+    csvPasteInput: document.getElementById('csv-paste-input'),
+    btnParsePastedCsv: document.getElementById('btn-parse-pasted-csv'),
+    csvError: document.getElementById('csv-error'),
+    networkPreview: document.getElementById('network-preview'),
+    networkStatsBar: document.getElementById('network-stats-bar'),
+    companySearchInput: document.getElementById('company-search-input'),
+    companyPickerList: document.getElementById('company-picker-list'),
+    pickerSelectedCount: document.getElementById('picker-selected-count'),
+    btnSelectAts: document.getElementById('btn-select-ats'),
+    btnSelectTop25: document.getElementById('btn-select-top25'),
+    btnSelectAll: document.getElementById('btn-select-all'),
+    btnSelectNone: document.getElementById('btn-select-none'),
+    btnReplaceCsv: document.getElementById('btn-replace-csv'),
+
+    // Launch & Live Scan
+    geminiApiKey: document.getElementById('gemini-api-key'),
+    forceRefreshAts: document.getElementById('force-refresh-ats'),
+    btnRunScan: document.getElementById('btn-run-scan'),
+    runScanLabel: document.getElementById('run-scan-label'),
+    scanProgressPanel: document.getElementById('scan-progress-panel'),
+    scanStatusTitle: document.getElementById('scan-status-title'),
+    scanStatusSub: document.getElementById('scan-status-sub'),
+    scanPct: document.getElementById('scan-pct'),
+    scanProgressFill: document.getElementById('scan-progress-fill'),
+    liveOpenRoles: document.getElementById('live-open-roles'),
+    liveCriteriaRoles: document.getElementById('live-criteria-roles'),
+    liveStrongRoles: document.getElementById('live-strong-roles'),
+    liveStretchRoles: document.getElementById('live-stretch-roles'),
+    scanFeed: document.getElementById('scan-feed'),
+
+    // Dashboard
+    resultsDashboard: document.getElementById('results-dashboard'),
+    funnelCandidateBadge: document.getElementById('funnel-candidate-badge'),
+    funnelGrid: document.getElementById('funnel-grid'),
+    funnelBarCard: document.getElementById('funnel-bar-card'),
+    trackChartList: document.getElementById('track-chart-list'),
+    companyChartList: document.getElementById('company-chart-list'),
+    btnModeJobs: document.getElementById('btn-mode-jobs'),
+    btnModeContacts: document.getElementById('btn-mode-contacts'),
+    fitTabs: document.getElementById('fit-tabs'),
+    warmPathPills: document.getElementById('warm-path-pills'),
+    locFilterPills: document.getElementById('loc-filter-pills'),
+    statusFilterPills: document.getElementById('status-filter-pills'),
+    explorerSearch: document.getElementById('explorer-search'),
+    explorerSort: document.getElementById('explorer-sort'),
+    btnClearExplorer: document.getElementById('btn-clear-explorer'),
+    btnEmptyReset: document.getElementById('btn-empty-reset'),
+    explorerCount: document.getElementById('explorer-count'),
+    activeChips: document.getElementById('active-chips'),
+    jobsList: document.getElementById('jobs-list'),
+    contactsList: document.getElementById('contacts-list'),
+    explorerEmpty: document.getElementById('explorer-empty'),
+    gatedSection: document.getElementById('gated-section'),
+    gatedCount: document.getElementById('gated-count'),
+    gatedGrid: document.getElementById('gated-grid'),
+    toast: document.getElementById('toast')
+  };
+
+  function loadJson(key, fallback) {
+    try {
+      const v = localStorage.getItem(key);
+      return v ? JSON.parse(v) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function saveJson(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch {
+      // Ignore quota errors
+    }
+  }
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    els.toast.textContent = msg;
+    els.toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { els.toast.hidden = true; }, 2500);
+  }
+
+  async function copyText(str) {
+    try {
+      await navigator.clipboard.writeText(str);
+      return true;
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = str;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        return true;
+      } catch {
+        return false;
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+  }
+
+  function initTheme() {
+    const saved = localStorage.getItem(STORAGE_THEME);
+    const theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    applyTheme(theme);
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem(STORAGE_THEME, theme);
+    const dark = theme === 'dark';
+    els.iconMoon.style.display = dark ? 'none' : 'block';
+    els.iconSun.style.display = dark ? 'block' : 'none';
+  }
+
+  // Viewport-clamped contextual info popovers
+  function alignInfoTip(tip) {
+    const rect = tip.getBoundingClientRect();
+    const pad = 14;
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const popW = Math.min(316, vw - pad * 2);
+    const center = rect.left + rect.width / 2;
+    const clampedLeft = Math.max(pad, Math.min(center - popW / 2, vw - popW - pad));
+    const relLeft = clampedLeft - rect.left;
+    const arrowLeft = Math.max(14, Math.min(center - clampedLeft, popW - 14));
+    tip.style.setProperty('--pop-left', `${Math.round(relLeft)}px`);
+    tip.style.setProperty('--pop-tx', '0px');
+    tip.style.setProperty('--arrow-left', `${Math.round(arrowLeft)}px`);
+  }
+
+  function initInfoTips() {
+    document.querySelectorAll('.info-tip').forEach((tip) => {
+      const btn = tip.querySelector('.info-btn');
+      if (!btn) return;
+      tip.addEventListener('mouseenter', () => alignInfoTip(tip));
+      btn.addEventListener('focus', () => alignInfoTip(tip));
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        alignInfoTip(tip);
+        const wasOpen = tip.classList.contains('is-open');
+        document.querySelectorAll('.info-tip.is-open').forEach((el) => el.classList.remove('is-open'));
+        if (!wasOpen) tip.classList.add('is-open');
+      });
+    });
+  }
+
+  // Step 1: Resume state rendering
+  function applyResumeProfile(profile) {
+    state.profile = profile;
+    state.selectedTracks = new Set(profile.suggestedTracks || []);
+    els.resumeError.hidden = true;
+    els.resumeDropzone.hidden = true;
+    els.resumePasteBox.hidden = true;
+    els.profilePreview.hidden = false;
+    els.cardStep1.classList.add('is-ready');
+    els.step1Badge.textContent = '✓';
+    els.resumeStatusTag.textContent = 'Parsed';
+    els.resumeStatusTag.classList.add('ready');
+
+    els.profName.textContent = profile.candidateName || 'Candidate';
+    const metaParts = [profile.seniorityLabel, `${profile.yearsExperience}+ yrs`, profile.location];
+    if (profile.portfolioUrl) metaParts.push(profile.portfolioUrl);
+    els.profMeta.textContent = metaParts.filter(Boolean).join(' · ');
+
+    els.profSkills.innerHTML = (profile.skills || []).slice(0, 12)
+      .map((s) => `<span class="skill-chip">${esc(s)}</span>`)
+      .join('') || '<span class="skill-chip">Generalist</span>';
+
+    els.criteriaLocations.value = (profile.preferredLocations || ['Remote US']).join(', ');
+    renderTrackPicker();
+    updateRunButton();
+  }
+
+  function renderTrackPicker() {
+    els.criteriaTracks.innerHTML = state.tracks.map((tr) => `
+      <button type="button" class="track-toggle${state.selectedTracks.has(tr.id) ? ' selected' : ''}" data-pick-track="${esc(tr.id)}">
+        ${esc(tr.label)}
+      </button>
+    `).join('');
+  }
+
+  async function uploadResumeFile(file) {
+    els.resumeError.hidden = true;
+    els.resumeStatusTag.textContent = 'Parsing...';
+    const fd = new FormData();
+    fd.append('file', file);
+    try {
+      const res = await fetch('/api/parse-resume', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not parse resume');
+      applyResumeProfile(data.profile);
+      showToast(`Parsed ${file.name} (${data.profile.skills.length} skill areas detected)`);
+    } catch (err) {
+      els.resumeStatusTag.textContent = 'Error';
+      els.resumeError.textContent = err.message;
+      els.resumeError.hidden = false;
+    }
+  }
+
+  async function parsePastedResume() {
+    const text = els.resumePasteInput.value.trim();
+    if (!text) return;
+    els.resumeError.hidden = true;
+    els.resumeStatusTag.textContent = 'Parsing...';
+    try {
+      const res = await fetch('/api/parse-resume', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename: 'pasted-resume.txt', text })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not parse resume text');
+      applyResumeProfile(data.profile);
+      showToast('Extracted candidate profile from pasted resume');
+    } catch (err) {
+      els.resumeStatusTag.textContent = 'Error';
+      els.resumeError.textContent = err.message;
+      els.resumeError.hidden = false;
+    }
+  }
+
+  // Step 2: LinkedIn CSV rendering & Company Picker
+  function applyNetworkData(network) {
+    state.network = network;
+    // Smart default selection: select up to 40 employer companies, prioritizing known live ATS + recruiters
+    const employers = (network.companies || []).filter((c) => !c.isAgency);
+    const liveAtsFirst = [...employers].sort((a, b) => {
+      const aLive = a.knownAts ? 1 : 0;
+      const bLive = b.knownAts ? 1 : 0;
+      if (bLive !== aLive) return bLive - aLive;
+      return b.warmScore - a.warmScore;
+    });
+    state.selectedCompanyKeys = new Set(liveAtsFirst.slice(0, 40).map((c) => c.companyKey));
+
+    els.csvError.hidden = true;
+    els.csvDropzone.hidden = true;
+    els.csvPasteBox.hidden = true;
+    els.networkPreview.hidden = false;
+    els.cardStep2.classList.add('is-ready');
+    els.step2Badge.textContent = '✓';
+    els.csvStatusTag.textContent = `${network.totalContacts} contacts`;
+    els.csvStatusTag.classList.add('ready');
+
+    const tc = network.contactTypeCounts || {};
+    els.networkStatsBar.innerHTML = [
+      `<span class="net-stat"><strong>${network.totalContacts}</strong> contacts</span>`,
+      `<span class="net-stat"><strong>${network.employerCompanies}</strong> employers</span>`,
+      `<span class="net-stat"><strong>${tc.recruiter || 0}</strong> recruiters</span>`,
+      `<span class="net-stat"><strong>${tc.hiring_leader || 0}</strong> leaders</span>`,
+      `<span class="net-stat"><strong>${tc.peer || 0}</strong> peers</span>`,
+      `<span class="net-stat"><strong>${network.agencyCompanies}</strong> agencies</span>`
+    ].join('');
+
+    renderCompanyPicker();
+    updateRunButton();
+  }
+
+  function renderCompanyPicker() {
+    if (!state.network) return;
+    const q = state.companySearch.trim().toLowerCase();
+    const list = (state.network.companies || []).filter((c) => {
+      if (!q) return true;
+      return c.companyName.toLowerCase().includes(q) || (c.knownAts || '').includes(q);
+    });
+
+    els.companyPickerList.innerHTML = list.map((c) => {
+      const checked = state.selectedCompanyKeys.has(c.companyKey);
+      const contactParts = [];
+      if (c.recruiterCount) contactParts.push(`${c.recruiterCount} rec`);
+      if (c.leaderCount) contactParts.push(`${c.leaderCount} leader`);
+      if (c.peerCount) contactParts.push(`${c.peerCount} peer`);
+      if (c.isAgency) contactParts.push(`${c.totalContacts} agency`);
+
+      let badgeHtml = '<span class="ats-tag probe">Auto-probe</span>';
+      if (c.isAgency) badgeHtml = '<span class="ats-tag agency">Agency</span>';
+      else if (c.knownAts) badgeHtml = `<span class="ats-tag">${esc(c.knownAts)}</span>`;
+
+      return `
+        <label class="picker-row">
+          <div class="picker-row-left">
+            <input type="checkbox" data-company-check="${esc(c.companyKey)}" ${checked ? 'checked' : ''} ${c.isAgency ? 'disabled' : ''} />
+            <div style="min-width:0;">
+              <div class="picker-comp-name">${esc(c.companyName)}</div>
+              <div class="picker-comp-meta">${esc(contactParts.join(' · ') || `${c.totalContacts} contact`)}</div>
+            </div>
+          </div>
+          <div class="picker-badges">${badgeHtml}</div>
+        </label>
+      `;
+    }).join('');
+
+    els.pickerSelectedCount.textContent = `${state.selectedCompanyKeys.size} employer ${state.selectedCompanyKeys.size === 1 ? 'company' : 'companies'} selected (max 60/scan)`;
+  }
+
+  async function uploadCsvFile(file) {
+    els.csvError.hidden = true;
+    els.csvStatusTag.textContent = 'Parsing...';
+    const fd = new FormData();
+    fd.append('file', file);
+    try {
+      const res = await fetch('/api/parse-linkedin', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not parse CSV');
+      applyNetworkData(data);
+      showToast(`Parsed ${data.totalContacts} LinkedIn contacts across ${data.employerCompanies} employers`);
+    } catch (err) {
+      els.csvStatusTag.textContent = 'Error';
+      els.csvError.textContent = err.message;
+      els.csvError.hidden = false;
+    }
+  }
+
+  async function parsePastedCsv() {
+    const text = els.csvPasteInput.value.trim();
+    if (!text) return;
+    els.csvError.hidden = true;
+    els.csvStatusTag.textContent = 'Parsing...';
+    try {
+      const res = await fetch('/api/parse-linkedin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not parse CSV/TSV');
+      applyNetworkData(data);
+      showToast(`Parsed ${data.totalContacts} contacts across ${data.employerCompanies} employers`);
+    } catch (err) {
+      els.csvStatusTag.textContent = 'Error';
+      els.csvError.textContent = err.message;
+      els.csvError.hidden = false;
+    }
+  }
+
+  function updateRunButton() {
+    const ready = Boolean(state.profile && state.network && state.selectedCompanyKeys.size > 0);
+    els.btnRunScan.disabled = !ready;
+    if (!state.profile && !state.network) {
+      els.runScanLabel.textContent = 'Upload resume & CSV to run live scan';
+    } else if (!state.profile) {
+      els.runScanLabel.textContent = 'Upload your resume (Step 1) to continue';
+    } else if (!state.network || state.selectedCompanyKeys.size === 0) {
+      els.runScanLabel.textContent = 'Select at least 1 company (Step 2) to scan';
+    } else {
+      const n = Math.min(state.selectedCompanyKeys.size, 60);
+      els.runScanLabel.textContent = `Run live ATS scan across ${n} ${n === 1 ? 'company' : 'companies'}`;
+    }
+  }
+
+  // Step 3: Live SSE Scan Runner
+  async function runLiveScan() {
+    if (!state.profile || !state.network) return;
+    const selectedCompanies = (state.network.companies || []).filter(
+      (c) => state.selectedCompanyKeys.has(c.companyKey) || c.isAgency
+    );
+    const locations = els.criteriaLocations.value
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const customKeywords = els.criteriaKeywords.value
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const payload = {
+      profile: state.profile,
+      companies: selectedCompanies,
+      criteria: {
+        tracks: Array.from(state.selectedTracks),
+        locations: locations.length ? locations : ['Remote US'],
+        includeInternational: els.criteriaIntl.checked,
+        customKeywords
+      },
+      forceRefresh: els.forceRefreshAts.checked,
+      geminiApiKey: els.geminiApiKey.value.trim()
+    };
+
+    // Show live streaming progress panel
+    els.setupWorkspace.hidden = true;
+    els.resultsDashboard.hidden = true;
+    els.scanProgressPanel.hidden = false;
+    els.scanPct.textContent = '0%';
+    els.scanProgressFill.style.width = '4%';
+    els.liveOpenRoles.textContent = '0';
+    els.liveCriteriaRoles.textContent = '0';
+    els.liveStrongRoles.textContent = '0';
+    els.liveStretchRoles.textContent = '0';
+    els.scanFeed.innerHTML = '';
+    els.scanStatusTitle.textContent = 'Scanning live company job boards...';
+    els.scanStatusSub.textContent = 'Querying public ATS APIs across your 1st-degree network';
+
+    try {
+      const res = await fetch('/api/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Scan failed');
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        let idx;
+        while ((idx = buffer.indexOf('\n\n')) !== -1) {
+          const rawEvent = buffer.slice(0, idx);
+          buffer = buffer.slice(idx + 2);
+          handleSseChunk(rawEvent);
+        }
+      }
+    } catch (err) {
+      els.scanProgressPanel.hidden = true;
+      els.setupWorkspace.hidden = false;
+      showToast(`Scan error: ${err.message}`);
+    }
+  }
+
+  function handleSseChunk(rawEvent) {
+    let eventName = 'message';
+    const dataLines = [];
+    for (const line of rawEvent.split('\n')) {
+      if (line.startsWith('event:')) eventName = line.slice(6).trim();
+      else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+    }
+    if (!dataLines.length) return;
+    const data = JSON.parse(dataLines.join('\n'));
+
+    if (eventName === 'scan_start') {
+      els.scanStatusSub.textContent = `Checking ${data.totalCompanies} companies in your 1st-degree network...`;
+    } else if (eventName === 'company_done') {
+      const pct = Math.round((data.completed / Math.max(1, data.total)) * 100);
+      els.scanPct.textContent = `${pct}%`;
+      els.scanProgressFill.style.width = `${Math.max(5, pct)}%`;
+      els.scanStatusSub.textContent = `Checked ${data.completed} of ${data.total} companies · Latest: ${data.companyName}`;
+      els.liveOpenRoles.textContent = data.runningTotals.totalOpenRoles.toLocaleString();
+      els.liveCriteriaRoles.textContent = data.runningTotals.criteriaMatched;
+      els.liveStrongRoles.textContent = data.runningTotals.strongFit;
+      els.liveStretchRoles.textContent = data.runningTotals.stretchFit;
+
+      const chip = document.createElement('span');
+      chip.className = `feed-chip${data.status === 'ok' ? ' ok' : ''}`;
+      chip.textContent = data.status === 'ok'
+        ? `✓ ${data.companyName} (${data.openRoles} open · ${data.qualifiedMatched} qualified)`
+        : `⊘ ${data.companyName} (${data.status === 'gated' ? 'gated portal' : 'no public ATS'})`;
+      els.scanFeed.prepend(chip);
+    } else if (eventName === 'llm_refining') {
+      els.scanStatusTitle.textContent = `Refining top ${data.count} matches with Gemini...`;
+    } else if (eventName === 'scan_complete') {
+      state.scanResult = data;
+      resetExplorerFilters();
+      els.scanProgressPanel.hidden = true;
+      els.resultsDashboard.hidden = false;
+      els.btnToggleSetup.hidden = false;
+      els.exportDropdown.hidden = false;
+      els.navOutreachBadge.hidden = false;
+      renderDashboard();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast(`Found ${data.funnel.qualifiedRoles} qualified jobs out of ${data.funnel.criteriaMatchedRoles} criteria matches`);
+    }
+  }
+
+  async function runDemoScan() {
+    els.btnLoadDemo.disabled = true;
+    try {
+      const res = await fetch('/api/demo-inputs');
+      const data = await res.json();
+      applyResumeProfile(data.profile);
+      applyNetworkData(data.network);
+      await runLiveScan();
+    } catch (err) {
+      showToast(`Demo load failed: ${err.message}`);
+    } finally {
+      els.btnLoadDemo.disabled = false;
+    }
+  }
+
+  // Outreach state helpers
+  function getStatus(key) {
+    return state.edits[key]?.status || 'to_review';
+  }
+
+  function getDraft(key, field, fallback) {
+    const val = state.edits[key]?.[field];
+    return typeof val === 'string' ? val : (fallback || '');
+  }
+
+  function saveEdit(key, patch) {
+    state.edits[key] = { ...(state.edits[key] || {}), ...patch };
+    saveJson(STORAGE_EDITS, state.edits);
+    updateNavContacted();
+  }
+
+  function updateNavContacted() {
+    const count = Object.values(state.edits).filter((e) => e.status === 'sent' || e.status === 'replied').length;
+    els.navOutreachBadge.textContent = `${count} contacted`;
+  }
+
+  // Dashboard Rendering
+  function renderDashboard() {
+    if (!state.scanResult) return;
+    updateNavContacted();
+    renderFunnel();
+    renderCharts();
+    renderExplorerControls();
+    renderExplorerContent();
+    renderGatedPortals();
+  }
+
+  function renderFunnel() {
+    const f = state.scanResult.funnel;
+    const p = state.profile || {};
+    els.funnelCandidateBadge.textContent = `${p.candidateName || 'Candidate'} · ${p.seniorityLabel || ''} · ${state.scanResult.llmUsed ? 'Gemini-enhanced' : 'Instant Rubric Scorer'}`;
+
+    const cards = [
+      {
+        kicker: '1st-Degree Network Checked',
+        num: f.totalOpenRolesChecked.toLocaleString(),
+        sub: `Across ${f.supportedAtsCompanies} live ATS boards (${f.gatedOrUnsupportedCompanies} gated)`,
+        action: 'all',
+        highlight: false
+      },
+      {
+        kicker: 'Open Roles Meeting Criteria',
+        num: f.criteriaMatchedRoles,
+        sub: `Across ${f.companiesWithCriteriaRoles} companies matching your tracks & location`,
+        action: 'all',
+        highlight: false
+      },
+      {
+        kicker: 'You Qualify For (Resume Fit)',
+        num: f.qualifiedRoles,
+        rate: `${f.qualificationRatePct}% match rate`,
+        sub: `${f.strongFitRoles} Strong Fit (76%+) · ${f.stretchFitRoles} Stretch Fit (58–75%)`,
+        action: 'strong',
+        highlight: true
+      },
+      {
+        kicker: 'Warm Intro Paths Ready',
+        num: f.warmRecruiterJobs + f.warmLeaderJobs + f.warmPeerJobs,
+        sub: `${f.warmRecruiterJobs} Recruiter · ${f.warmLeaderJobs} Leader · ${f.warmPeerJobs} Peer`,
+        action: 'recruiter',
+        highlight: false
+      }
+    ];
+
+    els.funnelGrid.innerHTML = cards.map((c) => `
+      <button type="button" class="funnel-card${c.highlight ? ' highlight' : ''}" data-funnel-action="${c.action}">
+        <div class="funnel-kicker">${esc(c.kicker)}</div>
+        <div class="funnel-num-row">
+          <span class="funnel-num">${c.num}</span>
+          ${c.rate ? `<span class="funnel-rate">${esc(c.rate)}</span>` : ''}
+        </div>
+        <div class="funnel-sub">${esc(c.sub)}</div>
+      </button>
+    `).join('');
+
+    const total = Math.max(1, f.criteriaMatchedRoles);
+    const strongPct = (f.strongFitRoles / total) * 100;
+    const stretchPct = (f.stretchFitRoles / total) * 100;
+    const lowPct = (f.lowFitRoles / total) * 100;
+
+    els.funnelBarCard.innerHTML = `
+      <div class="funnel-bar-top">
+        <span><strong>Qualification split</strong> of ${f.criteriaMatchedRoles} criteria-matched openings</span>
+        <span>
+          <strong style="color:var(--emerald)">${f.strongFitRoles} Strong</strong> ·
+          <strong style="color:var(--amber)">${f.stretchFitRoles} Stretch</strong> ·
+          <span style="color:var(--text-muted)">${f.lowFitRoles} Low Fit</span>
+        </span>
+      </div>
+      <div class="stacked-bar">
+        ${f.strongFitRoles ? `<span class="seg-strong" style="width:${strongPct}%"></span>` : ''}
+        ${f.stretchFitRoles ? `<span class="seg-stretch" style="width:${stretchPct}%"></span>` : ''}
+        ${f.lowFitRoles ? `<span class="seg-low" style="width:${lowPct}%"></span>` : ''}
+      </div>
+    `;
+  }
+
+  function renderCharts() {
+    const jobs = state.scanResult.jobs || [];
+
+    // 1. Track breakdown
+    const trackMap = new Map();
+    for (const j of jobs) {
+      if (!trackMap.has(j.trackLabel)) {
+        trackMap.set(j.trackLabel, { label: j.trackLabel, strong: 0, stretch: 0, low: 0, total: 0 });
+      }
+      const row = trackMap.get(j.trackLabel);
+      row[j.fitTier]++;
+      row.total++;
+    }
+    const trackRows = Array.from(trackMap.values()).sort((a, b) => (b.strong + b.stretch) - (a.strong + a.stretch) || b.total - a.total);
+    const maxTrack = Math.max(1, ...trackRows.map((r) => r.total));
+
+    els.trackChartList.innerHTML = trackRows.length ? trackRows.map((r) => {
+      const active = state.filterTrack === r.label;
+      return `
+        <button type="button" class="bar-row${active ? ' active' : ''}" data-chart-track="${esc(r.label)}">
+          <span class="bar-row-label">${esc(r.label)}</span>
+          <span class="stacked-bar">
+            ${r.strong ? `<span class="seg-strong" style="width:${(r.strong / maxTrack) * 100}%"></span>` : ''}
+            ${r.stretch ? `<span class="seg-stretch" style="width:${(r.stretch / maxTrack) * 100}%"></span>` : ''}
+            ${r.low ? `<span class="seg-low" style="width:${(r.low / maxTrack) * 100}%"></span>` : ''}
+          </span>
+          <span class="bar-row-count">${r.strong + r.stretch} / ${r.total} qual</span>
+        </button>
+      `;
+    }).join('') : '<p class="empty-sub" style="margin:0;">No criteria-matched roles found yet.</p>';
+
+    // 2. Company breakdown
+    const compMap = new Map();
+    for (const j of jobs) {
+      if (!compMap.has(j.companyName)) {
+        compMap.set(j.companyName, { name: j.companyName, strong: 0, stretch: 0, low: 0, total: 0 });
+      }
+      const row = compMap.get(j.companyName);
+      row[j.fitTier]++;
+      row.total++;
+    }
+    const compRows = Array.from(compMap.values())
+      .sort((a, b) => (b.strong + b.stretch) - (a.strong + a.stretch) || b.total - a.total)
+      .slice(0, 8);
+    const maxComp = Math.max(1, ...compRows.map((r) => r.total));
+
+    els.companyChartList.innerHTML = compRows.length ? compRows.map((r) => {
+      const active = state.filterCompany === r.name;
+      return `
+        <button type="button" class="bar-row${active ? ' active' : ''}" data-chart-company="${esc(r.name)}">
+          <span class="bar-row-label">${esc(r.name)}</span>
+          <span class="stacked-bar">
+            ${r.strong ? `<span class="seg-strong" style="width:${(r.strong / maxComp) * 100}%"></span>` : ''}
+            ${r.stretch ? `<span class="seg-stretch" style="width:${(r.stretch / maxComp) * 100}%"></span>` : ''}
+            ${r.low ? `<span class="seg-low" style="width:${(r.low / maxComp) * 100}%"></span>` : ''}
+          </span>
+          <span class="bar-row-count">${r.strong + r.stretch} / ${r.total} qual</span>
+        </button>
+      `;
+    }).join('') : '<p class="empty-sub" style="margin:0;">No company matches found yet.</p>';
+  }
+
+  function renderExplorerControls() {
+    const f = state.scanResult.funnel;
+    els.btnModeJobs.classList.toggle('active', state.viewMode === 'jobs');
+    els.btnModeContacts.classList.toggle('active', state.viewMode === 'contacts');
+
+    const tabs = [
+      { id: 'all', label: 'All criteria-matched', count: f.criteriaMatchedRoles },
+      { id: 'strong', label: 'Strong Fit (76%+)', count: f.strongFitRoles },
+      { id: 'stretch', label: 'Stretch Fit (58–75%)', count: f.stretchFitRoles },
+      { id: 'low', label: 'Low Fit (<58%)', count: f.lowFitRoles }
+    ];
+    els.fitTabs.innerHTML = tabs.map((t) => `
+      <button type="button" class="tier-tab${state.fitTab === t.id ? ' active' : ''}" data-fit-tab="${t.id}">
+        ${esc(t.label)} <span class="tab-num">${t.count}</span>
+      </button>
+    `).join('');
+
+    const warmOpts = [
+      { id: 'recruiter', label: 'Has Recruiter' },
+      { id: 'leader', label: 'Has Hiring Leader' },
+      { id: 'peer', label: 'Has Peer Referrer' }
+    ];
+    els.warmPathPills.innerHTML = warmOpts.map((w) => `
+      <button type="button" class="pill${state.filterWarmPaths.has(w.id) ? ' active' : ''}" data-warm-pill="${w.id}">${w.label}</button>
+    `).join('');
+
+    const locOpts = [
+      { id: 'local', label: 'Target city' },
+      { id: 'remote_us', label: 'Remote US' },
+      { id: 'other', label: 'Hybrid / Onsite US' }
+    ];
+    els.locFilterPills.innerHTML = locOpts.map((l) => `
+      <button type="button" class="pill${state.filterLocations.has(l.id) ? ' active' : ''}" data-loc-pill="${l.id}">${l.label}</button>
+    `).join('');
+
+    els.statusFilterPills.innerHTML = STATUS_OPTIONS.map((s) => `
+      <button type="button" class="pill${state.filterStatuses.has(s.id) ? ' active' : ''}" data-st-pill="${s.id}">${s.label}</button>
+    `).join('');
+
+    // Active chart cross-filter chips
+    const chips = [];
+    if (state.filterTrack) chips.push(`<button type="button" class="active-chip" data-clear-track>Track: ${esc(state.filterTrack)} ×</button>`);
+    if (state.filterCompany) chips.push(`<button type="button" class="active-chip" data-clear-company>Company: ${esc(state.filterCompany)} ×</button>`);
+    els.activeChips.innerHTML = chips.join('');
+    els.activeChips.hidden = chips.length === 0;
+  }
+
+  function getFilteredJobs() {
+    const q = state.search.trim().toLowerCase();
+    const list = (state.scanResult.jobs || []).filter((j) => {
+      if (state.fitTab !== 'all' && j.fitTier !== state.fitTab) return false;
+      if (state.filterTrack && j.trackLabel !== state.filterTrack) return false;
+      if (state.filterCompany && j.companyName !== state.filterCompany) return false;
+
+      if (state.filterWarmPaths.size > 0) {
+        const ok =
+          (state.filterWarmPaths.has('recruiter') && j.hasRecruiter) ||
+          (state.filterWarmPaths.has('leader') && j.hasLeader) ||
+          (state.filterWarmPaths.has('peer') && j.hasPeer);
+        if (!ok) return false;
+      }
+
+      if (state.filterLocations.size > 0 && !state.filterLocations.has(j.locationBucket)) return false;
+
+      if (state.filterStatuses.size > 0 && !state.filterStatuses.has(getStatus(j.id))) return false;
+
+      if (q) {
+        const blob = [
+          j.title, j.companyName, j.location, j.trackLabel, j.rationale,
+          ...(j.matchedSkills || []),
+          ...(j.contacts || []).map((c) => `${c.name} ${c.position}`)
+        ].join(' ').toLowerCase();
+        if (!blob.includes(q)) return false;
+      }
+      return true;
+    });
+
+    list.sort((a, b) => {
+      if (state.sortBy === 'recruiter') return (b.hasRecruiter ? 1 : 0) - (a.hasRecruiter ? 1 : 0) || b.fitScore - a.fitScore;
+      if (state.sortBy === 'company') return a.companyName.localeCompare(b.companyName) || b.fitScore - a.fitScore;
+      return b.fitScore - a.fitScore || (b.hasRecruiter ? 1 : 0) - (a.hasRecruiter ? 1 : 0);
+    });
+    return list;
+  }
+
+  function renderExplorerContent() {
+    if (state.viewMode === 'jobs') {
+      const jobs = getFilteredJobs();
+      els.explorerCount.textContent = `Showing ${jobs.length} of ${(state.scanResult.jobs || []).length} criteria-matched roles`;
+      els.contactsList.hidden = true;
+
+      if (!jobs.length) {
+        els.jobsList.hidden = true;
+        els.explorerEmpty.hidden = false;
+        return;
+      }
+      els.explorerEmpty.hidden = true;
+      els.jobsList.hidden = false;
+
+      els.jobsList.innerHTML = jobs.map((j) => {
+        const status = getStatus(j.id);
+        const drawerOpen = state.openDrawers.has(j.id);
+        const directText = getDraft(j.id, 'directDraft', j.outreach?.directDraft);
+        const warmText = getDraft(j.id, 'warmIntroDraft', j.outreach?.warmIntroDraft);
+        const locCls = j.locationBucket === 'local' ? 'local' : (j.locationBucket === 'remote_us' ? 'remote' : '');
+        const contactsHtml = (j.contacts || []).slice(0, 3).map((c) => `
+          <div class="contact-mini">
+            <div style="min-width:0;">
+              ${c.linkedinUrl
+                ? `<a class="contact-mini-name" href="${esc(c.linkedinUrl)}" target="_blank" rel="noopener noreferrer">${esc(c.name)}</a>`
+                : `<div class="contact-mini-name">${esc(c.name)}</div>`}
+              <div class="contact-mini-pos">${esc(c.position)}</div>
+            </div>
+            <span class="ctype-badge ctype-${esc(c.contactType)}">${esc(CTYPE_LABELS[c.contactType] || 'Contact')}</span>
+          </div>
+        `).join('');
+
+        return `
+          <article class="job-card" data-job-id="${esc(j.id)}">
+            <div class="job-card-main">
+              <div class="score-col">
+                <div class="score-ring ${esc(j.fitTier)}" style="--pct:${j.fitScore}"><span>${j.fitScore}%</span></div>
+                <span class="fit-pill ${esc(j.fitTier)}">${esc(j.fitLabel)}</span>
+              </div>
+
+              <div>
+                <div class="job-top-line">
+                  <span class="job-company">${esc(j.companyName)}</span>
+                  <span class="ats-tag">${esc(j.atsType || 'ATS')}</span>
+                  ${j.scoredBy === 'gemini-2.5-flash' ? '<span class="meta-badge remote">Gemini AI</span>' : ''}
+                </div>
+                <a class="job-title-link" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer">${esc(j.title)} ↗</a>
+                <div class="job-meta-row">
+                  <span class="meta-badge ${locCls}">${esc(j.location)}</span>
+                  <span class="meta-badge">${esc(j.trackLabel)}</span>
+                </div>
+                <p class="job-rationale">${esc(j.rationale)}</p>
+                <div class="skills-row">
+                  ${(j.matchedSkills || []).map((s) => `<span class="match-chip">✓ ${esc(s)}</span>`).join('')}
+                  ${(j.missingSkills || []).map((g) => `<span class="gap-chip">Gap: ${esc(g)}</span>`).join('')}
+                </div>
+              </div>
+
+              <div class="warm-path-box">
+                <div class="warm-path-head">
+                  <span class="warm-path-title">1st-Degree Warm Path (${(j.contacts || []).length})</span>
+                </div>
+                ${contactsHtml}
+                <div class="warm-actions">
+                  <select class="status-select" data-status-key="${esc(j.id)}" data-status="${esc(status)}" aria-label="Outreach status">
+                    ${STATUS_OPTIONS.map((o) => `<option value="${o.id}"${o.id === status ? ' selected' : ''}>${o.label}</option>`).join('')}
+                  </select>
+                  <button type="button" class="btn btn-xs btn-outline" data-toggle-drawer="${esc(j.id)}">
+                    ${drawerOpen ? 'Hide drafts' : 'Outreach drafts'}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="outreach-drawer" ${drawerOpen ? '' : 'hidden'}>
+              <div class="draft-card">
+                <div class="draft-head">
+                  <span>Direct message to ${esc(j.primaryContact?.firstName || 'contact')}</span>
+                  <span class="char-count ${directText.length > 300 ? 'over' : directText.length >= 275 ? 'warn' : ''}" data-count="${esc(j.id)}:directDraft">${directText.length}/300 chars</span>
+                </div>
+                <textarea class="draft-textarea" data-draft-edit="${esc(j.id)}:directDraft">${esc(directText)}</textarea>
+                <div class="draft-foot">
+                  <button type="button" class="btn btn-xs btn-outline" data-copy-key="${esc(j.id)}:directDraft">Copy</button>
+                  <button type="button" class="btn btn-xs btn-primary" data-copy-sent="${esc(j.id)}:directDraft">Copy + Mark Sent</button>
+                </div>
+              </div>
+
+              <div class="draft-card">
+                <div class="draft-head">
+                  <span>Warm intro (forwardable)</span>
+                  <span class="char-count ${warmText.length > 300 ? 'over' : warmText.length >= 275 ? 'warn' : ''}" data-count="${esc(j.id)}:warmIntroDraft">${warmText.length}/300 chars</span>
+                </div>
+                <textarea class="draft-textarea" data-draft-edit="${esc(j.id)}:warmIntroDraft">${esc(warmText)}</textarea>
+                <div class="draft-foot">
+                  <button type="button" class="btn btn-xs btn-outline" data-copy-key="${esc(j.id)}:warmIntroDraft">Copy</button>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    } else {
+      // Contacts View
+      const q = state.search.trim().toLowerCase();
+      const contacts = (state.scanResult.contacts || []).filter((c) => {
+        if (state.filterCompany && c.company !== state.filterCompany) return false;
+        if (state.fitTab !== 'all' && c.bestFitTier !== state.fitTab) return false;
+        if (state.filterWarmPaths.size > 0) {
+          const mapType = c.contactType === 'hiring_leader' ? 'leader' : c.contactType;
+          if (!state.filterWarmPaths.has(mapType)) return false;
+        }
+        if (state.filterStatuses.size > 0 && !state.filterStatuses.has(getStatus(c.id))) return false;
+        if (q) {
+          const blob = `${c.name} ${c.company} ${c.position} ${(c.matchedRoles || []).map((r) => r.title).join(' ')}`.toLowerCase();
+          if (!blob.includes(q)) return false;
+        }
+        return true;
+      });
+
+      els.explorerCount.textContent = `Showing ${contacts.length} of ${(state.scanResult.contacts || []).length} 1st-degree contacts`;
+      els.jobsList.hidden = true;
+
+      if (!contacts.length) {
+        els.contactsList.hidden = true;
+        els.explorerEmpty.hidden = false;
+        return;
+      }
+      els.explorerEmpty.hidden = true;
+      els.contactsList.hidden = false;
+
+      els.contactsList.innerHTML = contacts.map((c) => {
+        const status = getStatus(c.id);
+        const directText = getDraft(c.id, 'directDraft', c.directDraft);
+        const rolesHtml = (c.matchedRoles || []).length
+          ? (c.matchedRoles || []).slice(0, 4).map((r) => `
+              <div class="contact-role-item">
+                <a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" style="font-weight:600;">${esc(r.title)} ↗</a>
+                <span class="fit-pill ${esc(r.fitTier)}">${r.fitScore}%</span>
+              </div>
+            `).join('')
+          : `<p class="empty-sub" style="margin:0; font-size:12px;">${esc(c.typeNote || 'No criteria-matched open roles on public ATS today.')}</p>`;
+
+        return `
+          <article class="contact-card">
+            <div class="contact-card-head">
+              <div>
+                ${c.linkedinUrl
+                  ? `<a class="contact-mini-name" style="font-size:15px;" href="${esc(c.linkedinUrl)}" target="_blank" rel="noopener noreferrer">${esc(c.name)} ↗</a>`
+                  : `<div class="contact-mini-name" style="font-size:15px;">${esc(c.name)}</div>`}
+                <div style="font-size:13px; font-weight:600; margin-top:2px;">${esc(c.company)}</div>
+                <div class="contact-mini-pos">${esc(c.position)}</div>
+              </div>
+              <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+                <span class="ctype-badge ctype-${esc(c.contactType)}">${esc(CTYPE_LABELS[c.contactType] || 'Contact')}</span>
+                <select class="status-select" data-status-key="${esc(c.id)}" data-status="${esc(status)}">
+                  ${STATUS_OPTIONS.map((o) => `<option value="${o.id}"${o.id === status ? ' selected' : ''}>${o.label}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <div class="sub-label" style="margin-bottom:4px;">Matched live roles (${c.matchedRoleCount || 0})</div>
+              ${rolesHtml}
+            </div>
+
+            <div class="draft-card">
+              <div class="draft-head">
+                <span>Tailored LinkedIn draft</span>
+                <span class="char-count ${directText.length > 300 ? 'over' : ''}" data-count="${esc(c.id)}:directDraft">${directText.length}/300 chars</span>
+              </div>
+              <textarea class="draft-textarea" data-draft-edit="${esc(c.id)}:directDraft">${esc(directText)}</textarea>
+              <div class="draft-foot">
+                <button type="button" class="btn btn-xs btn-outline" data-copy-key="${esc(c.id)}:directDraft">Copy</button>
+                <button type="button" class="btn btn-xs btn-primary" data-copy-sent="${esc(c.id)}:directDraft">Copy + Mark Sent</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+  }
+
+  function renderGatedPortals() {
+    const gated = state.scanResult.gatedCompanies || [];
+    if (!gated.length) {
+      els.gatedSection.hidden = true;
+      return;
+    }
+    els.gatedSection.hidden = false;
+    els.gatedCount.textContent = `${gated.length} ${gated.length === 1 ? 'company' : 'companies'}`;
+    els.gatedGrid.innerHTML = gated.map((g) => {
+      const names = (g.contacts || []).slice(0, 2).map((c) => c.name).join(', ');
+      const extra = (g.contacts || []).length > 2 ? ` +${g.contacts.length - 2}` : '';
+      return `
+        <div class="gated-item">
+          <div style="min-width:0;">
+            <div class="gated-name">${esc(g.companyName)}</div>
+            <div class="gated-contacts">Contacts: ${esc(names + extra)}</div>
+          </div>
+          <a class="btn btn-xs btn-outline" href="${esc(g.boardUrl)}" target="_blank" rel="noopener noreferrer">Open board ↗</a>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function resetExplorerFilters() {
+    state.fitTab = 'all';
+    state.filterTrack = null;
+    state.filterCompany = null;
+    state.filterWarmPaths.clear();
+    state.filterLocations.clear();
+    state.filterStatuses.clear();
+    state.search = '';
+    els.explorerSearch.value = '';
+  }
+
+  // Export helpers
+  function downloadFile(name, content, type) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function csvCell(v) {
+    const s = String(v ?? '');
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+
+  function exportJobsCsv() {
+    if (!state.scanResult) return;
+    const jobs = getFilteredJobs();
+    const header = ['Fit Score', 'Fit Tier', 'Company', 'Job Title', 'Direct Job URL', 'Location', 'Track', 'Matched Skills', 'Potential Gaps', '1st-Degree Contacts', 'Outreach Status', 'Direct Outreach Draft'];
+    const lines = [header.map(csvCell).join(',')];
+    for (const j of jobs) {
+      lines.push([
+        `${j.fitScore}%`,
+        j.fitLabel,
+        j.companyName,
+        j.title,
+        j.url,
+        j.location,
+        j.trackLabel,
+        (j.matchedSkills || []).join('; '),
+        (j.missingSkills || []).join('; '),
+        (j.contacts || []).map((c) => `${c.name} (${c.position})`).join(' | '),
+        getStatus(j.id),
+        getDraft(j.id, 'directDraft', j.outreach?.directDraft)
+      ].map(csvCell).join(','));
+    }
+    downloadFile('warmpath-qualified-jobs.csv', lines.join('\n'), 'text/csv;charset=utf-8');
+    showToast(`Exported ${jobs.length} roles to CSV`);
+  }
+
+  function exportFullJson() {
+    if (!state.scanResult) return;
+    downloadFile('warmpath-scan-report.json', JSON.stringify(state.scanResult, null, 2), 'application/json');
+    showToast('Exported full scan report JSON');
+  }
+
+  function wireDropzone(zoneEl, inputEl, onFile) {
+    ['dragenter', 'dragover'].forEach((evt) => {
+      zoneEl.addEventListener(evt, (e) => { e.preventDefault(); zoneEl.classList.add('dragover'); });
+    });
+    ['dragleave', 'drop'].forEach((evt) => {
+      zoneEl.addEventListener(evt, (e) => { e.preventDefault(); zoneEl.classList.remove('dragover'); });
+    });
+    zoneEl.addEventListener('drop', (e) => {
+      const f = e.dataTransfer?.files?.[0];
+      if (f) onFile(f);
+    });
+    inputEl.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (f) onFile(f);
+      inputEl.value = '';
+    });
+  }
+
+  function bindEvents() {
+    els.btnThemeToggle.addEventListener('click', () => {
+      applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    });
+
+    els.btnLoadDemo.addEventListener('click', runDemoScan);
+    els.btnRunScan.addEventListener('click', runLiveScan);
+
+    els.btnToggleSetup.addEventListener('click', () => {
+      const showingSetup = !els.setupWorkspace.hidden;
+      els.setupWorkspace.hidden = showingSetup;
+      if (!showingSetup) window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    els.btnExportMenu.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = els.exportDropdown.classList.toggle('open');
+      els.btnExportMenu.setAttribute('aria-expanded', String(open));
+    });
+    els.btnExportCsv.addEventListener('click', exportJobsCsv);
+    els.btnExportJson.addEventListener('click', exportFullJson);
+    els.btnPrintPdf.addEventListener('click', () => window.print());
+
+    document.addEventListener('click', () => {
+      els.exportDropdown.classList.remove('open');
+      els.btnExportMenu.setAttribute('aria-expanded', 'false');
+      document.querySelectorAll('.info-tip.is-open').forEach((el) => el.classList.remove('is-open'));
+    });
+
+    // Step 1 events
+    wireDropzone(els.resumeDropzone, els.resumeFileInput, uploadResumeFile);
+    els.btnBrowseResume.addEventListener('click', () => els.resumeFileInput.click());
+    els.btnTogglePasteResume.addEventListener('click', () => { els.resumePasteBox.hidden = !els.resumePasteBox.hidden; });
+    els.btnParsePastedResume.addEventListener('click', parsePastedResume);
+    els.btnReplaceResume.addEventListener('click', () => {
+      els.profilePreview.hidden = true;
+      els.resumeDropzone.hidden = false;
+      els.cardStep1.classList.remove('is-ready');
+      els.step1Badge.textContent = '1';
+      els.resumeStatusTag.textContent = 'Waiting';
+      els.resumeStatusTag.classList.remove('ready');
+      state.profile = null;
+      updateRunButton();
+    });
+    els.criteriaTracks.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pick-track]');
+      if (!btn) return;
+      const id = btn.dataset.pickTrack;
+      if (state.selectedTracks.has(id)) state.selectedTracks.delete(id);
+      else state.selectedTracks.add(id);
+      renderTrackPicker();
+    });
+
+    // Step 2 events
+    wireDropzone(els.csvDropzone, els.csvFileInput, uploadCsvFile);
+    els.btnBrowseCsv.addEventListener('click', () => els.csvFileInput.click());
+    els.btnTogglePasteCsv.addEventListener('click', () => { els.csvPasteBox.hidden = !els.csvPasteBox.hidden; });
+    els.btnParsePastedCsv.addEventListener('click', parsePastedCsv);
+    els.btnReplaceCsv.addEventListener('click', () => {
+      els.networkPreview.hidden = true;
+      els.csvDropzone.hidden = false;
+      els.cardStep2.classList.remove('is-ready');
+      els.step2Badge.textContent = '2';
+      els.csvStatusTag.textContent = 'Waiting';
+      els.csvStatusTag.classList.remove('ready');
+      state.network = null;
+      state.selectedCompanyKeys.clear();
+      updateRunButton();
+    });
+    els.companySearchInput.addEventListener('input', (e) => {
+      state.companySearch = e.target.value;
+      renderCompanyPicker();
+    });
+    els.companyPickerList.addEventListener('change', (e) => {
+      const cb = e.target.closest('[data-company-check]');
+      if (!cb) return;
+      const key = cb.dataset.companyCheck;
+      if (cb.checked) state.selectedCompanyKeys.add(key);
+      else state.selectedCompanyKeys.delete(key);
+      els.pickerSelectedCount.textContent = `${state.selectedCompanyKeys.size} employer ${state.selectedCompanyKeys.size === 1 ? 'company' : 'companies'} selected (max 60/scan)`;
+      updateRunButton();
+    });
+    els.btnSelectAts.addEventListener('click', () => {
+      if (!state.network) return;
+      state.selectedCompanyKeys = new Set(
+        state.network.companies.filter((c) => !c.isAgency && c.knownAts).map((c) => c.companyKey)
+      );
+      renderCompanyPicker();
+      updateRunButton();
+    });
+    els.btnSelectTop25.addEventListener('click', () => {
+      if (!state.network) return;
+      state.selectedCompanyKeys = new Set(
+        state.network.companies.filter((c) => !c.isAgency).slice(0, 25).map((c) => c.companyKey)
+      );
+      renderCompanyPicker();
+      updateRunButton();
+    });
+    els.btnSelectAll.addEventListener('click', () => {
+      if (!state.network) return;
+      state.selectedCompanyKeys = new Set(
+        state.network.companies.filter((c) => !c.isAgency).slice(0, 60).map((c) => c.companyKey)
+      );
+      renderCompanyPicker();
+      updateRunButton();
+    });
+    els.btnSelectNone.addEventListener('click', () => {
+      state.selectedCompanyKeys.clear();
+      renderCompanyPicker();
+      updateRunButton();
+    });
+
+    // Dashboard interactions
+    els.funnelGrid.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-funnel-action]');
+      if (!card) return;
+      const act = card.dataset.funnelAction;
+      if (act === 'all') {
+        resetExplorerFilters();
+      } else if (act === 'strong') {
+        state.fitTab = 'strong';
+      } else if (act === 'recruiter') {
+        state.filterWarmPaths.add('recruiter');
+      }
+      renderDashboard();
+      document.getElementById('explorer-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    els.trackChartList.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-chart-track]');
+      if (!btn) return;
+      const label = btn.dataset.chartTrack;
+      state.filterTrack = state.filterTrack === label ? null : label;
+      renderDashboard();
+    });
+
+    els.companyChartList.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-chart-company]');
+      if (!btn) return;
+      const name = btn.dataset.chartCompany;
+      state.filterCompany = state.filterCompany === name ? null : name;
+      renderDashboard();
+    });
+
+    els.btnModeJobs.addEventListener('click', () => { state.viewMode = 'jobs'; renderDashboard(); });
+    els.btnModeContacts.addEventListener('click', () => { state.viewMode = 'contacts'; renderDashboard(); });
+
+    els.fitTabs.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-fit-tab]');
+      if (!btn) return;
+      state.fitTab = btn.dataset.fitTab;
+      renderDashboard();
+    });
+
+    els.warmPathPills.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-warm-pill]');
+      if (!btn) return;
+      const v = btn.dataset.warmPill;
+      if (state.filterWarmPaths.has(v)) state.filterWarmPaths.delete(v);
+      else state.filterWarmPaths.add(v);
+      renderDashboard();
+    });
+
+    els.locFilterPills.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-loc-pill]');
+      if (!btn) return;
+      const v = btn.dataset.locPill;
+      if (state.filterLocations.has(v)) state.filterLocations.delete(v);
+      else state.filterLocations.add(v);
+      renderDashboard();
+    });
+
+    els.statusFilterPills.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-st-pill]');
+      if (!btn) return;
+      const v = btn.dataset.stPill;
+      if (state.filterStatuses.has(v)) state.filterStatuses.delete(v);
+      else state.filterStatuses.add(v);
+      renderDashboard();
+    });
+
+    els.activeChips.addEventListener('click', (e) => {
+      if (e.target.closest('[data-clear-track]')) state.filterTrack = null;
+      if (e.target.closest('[data-clear-company]')) state.filterCompany = null;
+      renderDashboard();
+    });
+
+    els.explorerSearch.addEventListener('input', (e) => {
+      state.search = e.target.value;
+      renderExplorerContent();
+    });
+
+    els.explorerSort.addEventListener('change', (e) => {
+      state.sortBy = e.target.value;
+      renderExplorerContent();
+    });
+
+    els.btnClearExplorer.addEventListener('click', () => { resetExplorerFilters(); renderDashboard(); });
+    els.btnEmptyReset.addEventListener('click', () => { resetExplorerFilters(); renderDashboard(); });
+
+    // Explorer delegation (drawer toggle, copy, copy+sent, draft edit, status change)
+    const exp = document.getElementById('explorer-section');
+    exp.addEventListener('click', async (e) => {
+      const toggleBtn = e.target.closest('[data-toggle-drawer]');
+      if (toggleBtn) {
+        const id = toggleBtn.dataset.toggleDrawer;
+        if (state.openDrawers.has(id)) state.openDrawers.delete(id);
+        else state.openDrawers.add(id);
+        renderExplorerContent();
+        return;
+      }
+
+      const copyBtn = e.target.closest('[data-copy-key]');
+      if (copyBtn) {
+        const keySpec = copyBtn.dataset.copyKey;
+        const ta = exp.querySelector(`[data-draft-edit="${CSS.escape(keySpec)}"]`);
+        if (ta) {
+          await copyText(ta.value);
+          copyBtn.classList.add('btn-copied');
+          copyBtn.textContent = '✓ Copied';
+          setTimeout(() => { copyBtn.classList.remove('btn-copied'); copyBtn.textContent = 'Copy'; }, 1600);
+        }
+        return;
+      }
+
+      const copySentBtn = e.target.closest('[data-copy-sent]');
+      if (copySentBtn) {
+        const keySpec = copySentBtn.dataset.copySent;
+        const [itemId] = keySpec.split(':');
+        const ta = exp.querySelector(`[data-draft-edit="${CSS.escape(keySpec)}"]`);
+        if (ta) await copyText(ta.value);
+        saveEdit(itemId, { status: 'sent' });
+        renderExplorerContent();
+        showToast('Copied outreach draft & marked Sent');
+      }
+    });
+
+    exp.addEventListener('input', (e) => {
+      const ta = e.target.closest('[data-draft-edit]');
+      if (!ta) return;
+      const keySpec = ta.dataset.draftEdit;
+      const [itemId, field] = keySpec.split(':');
+      saveEdit(itemId, { [field]: ta.value });
+      const counter = exp.querySelector(`[data-count="${CSS.escape(keySpec)}"]`);
+      if (counter) {
+        const len = ta.value.length;
+        counter.textContent = `${len}/300 chars`;
+        counter.classList.toggle('over', len > 300);
+        counter.classList.toggle('warn', len >= 275 && len <= 300);
+      }
+    });
+
+    exp.addEventListener('change', (e) => {
+      const sel = e.target.closest('[data-status-key]');
+      if (!sel) return;
+      saveEdit(sel.dataset.statusKey, { status: sel.value });
+      sel.dataset.status = sel.value;
+      if (state.filterStatuses.size > 0) renderExplorerContent();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        els.exportDropdown.classList.remove('open');
+        document.querySelectorAll('.info-tip.is-open').forEach((el) => el.classList.remove('is-open'));
+      } else if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) && !els.resultsDashboard.hidden) {
+        e.preventDefault();
+        els.explorerSearch.focus();
+      }
+    });
+  }
+
+  async function init() {
+    initTheme();
+    initInfoTips();
+    bindEvents();
+    try {
+      const res = await fetch('/api/tracks');
+      const data = await res.json();
+      state.tracks = data.tracks || [];
+    } catch {
+      state.tracks = [];
+    }
+  }
+
+  init();
+})();

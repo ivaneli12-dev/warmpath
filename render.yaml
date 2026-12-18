@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: warmpath
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: MAX_COMPANIES_PER_SCAN
+        value: "60"
+      - key: WARMPATH_CACHE_TTL_SECONDS
+        value: "43200"
+      - key: GEMINI_API_KEY
+        sync: false

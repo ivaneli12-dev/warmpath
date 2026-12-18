@@ -1,0 +1,419 @@
+"""WarmPath — Hosted-ready async web server (aiohttp) + Local Mode.
+
+Run locally:
+    python3 server.py
+
+Deploy to Cloud (Fly.io / Render / Railway / Cloud Run):
+    PORT=8080 python3 server.py
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+from pathlib import Path
+from typing import Any, Dict, List
+
+from aiohttp import web
+
+from core.ats_fetcher import create_http_session, fetch_company_jobs, has_known_ats
+from core.demo_data import DEMO_LINKEDIN_CSV, DEMO_RESUME_TEXT
+from core.linkedin_parser import parse_linkedin_csv
+from core.matcher import (
+    generate_outreach_draft,
+    matches_criteria,
+    optional_gemini_refine,
+    score_job_fit,
+)
+from core.resume_parser import TRACK_DEFINITIONS, parse_resume_profile
+from core.storage import create_cache
+
+ROOT_DIR = Path(__file__).resolve().parent
+WEB_DIR = ROOT_DIR / "web"
+MAX_COMPANIES_PER_SCAN = int(os.getenv("MAX_COMPANIES_PER_SCAN", "60"))
+
+cache = create_cache()
+
+
+async def handle_index(_request: web.Request) -> web.FileResponse:
+    return web.FileResponse(WEB_DIR / "index.html")
+
+
+async def handle_health(_request: web.Request) -> web.Response:
+    return web.json_response({
+        "status": "ok",
+        "app": "WarmPath",
+        "version": "1.0.0",
+        "cache": cache.stats(),
+        "llmConfigured": bool(os.getenv("GEMINI_API_KEY")),
+        "maxCompaniesPerScan": MAX_COMPANIES_PER_SCAN,
+    })
+
+
+async def handle_tracks(_request: web.Request) -> web.Response:
+    return web.json_response({"tracks": TRACK_DEFINITIONS})
+
+
+async def handle_parse_resume(request: web.Request) -> web.Response:
+    content_type = request.content_type or ""
+    filename = "resume.txt"
+    raw_bytes = b""
+
+    if content_type.startswith("multipart/"):
+        reader = await request.multipart()
+        while True:
+            part = await reader.next()
+            if part is None:
+                break
+            if part.name in ("file", "resume"):
+                filename = part.filename or "resume.pdf"
+                raw_bytes = await part.read(decode=False)
+                break
+    else:
+        payload = await request.json()
+        filename = payload.get("filename") or "resume.txt"
+        raw_bytes = (payload.get("text") or "").encode("utf-8")
+
+    if not raw_bytes or len(raw_bytes) < 20:
+        return web.json_response({"error": "Please upload a non-empty PDF, DOCX, or TXT resume."}, status=400)
+
+    try:
+        profile = parse_resume_profile(filename, raw_bytes)
+        if not profile.get("rawText"):
+            return web.json_response(
+                {"error": "Could not extract text from that file (it may be a scanned image PDF). Try pasting your resume text instead."},
+                status=422,
+            )
+        return web.json_response({"profile": profile})
+    except Exception as exc:
+        return web.json_response({"error": f"Resume parse error: {exc}"}, status=400)
+
+
+async def handle_parse_linkedin(request: web.Request) -> web.Response:
+    content_type = request.content_type or ""
+    raw_text = ""
+
+    if content_type.startswith("multipart/"):
+        reader = await request.multipart()
+        while True:
+            part = await reader.next()
+            if part is None:
+                break
+            if part.name in ("file", "csv", "connections"):
+                data = await part.read(decode=False)
+                raw_text = data.decode("utf-8", errors="replace")
+                break
+    else:
+        payload = await request.json()
+        raw_text = payload.get("text") or ""
+
+    if not raw_text.strip():
+        return web.json_response({"error": "Please upload or paste a LinkedIn Connections CSV/TSV file."}, status=400)
+
+    try:
+        parsed = parse_linkedin_csv(raw_text)
+        # Annotate each company with known ATS badge so the company picker can highlight instant-scan targets
+        for comp in parsed["companies"]:
+            comp["knownAts"] = has_known_ats(comp["companyKey"])
+        return web.json_response(parsed)
+    except Exception as exc:
+        return web.json_response({"error": f"CSV parse error: {exc}"}, status=400)
+
+
+async def handle_demo_inputs(_request: web.Request) -> web.Response:
+    profile = parse_resume_profile("Nefer_Lopez_Resume.txt", DEMO_RESUME_TEXT.encode("utf-8"))
+    network = parse_linkedin_csv(DEMO_LINKEDIN_CSV)
+    for comp in network["companies"]:
+        comp["knownAts"] = has_known_ats(comp["companyKey"])
+    return web.json_response({"profile": profile, "network": network})
+
+
+async def _send_sse(resp: web.StreamResponse, event: str, data: Dict[str, Any]) -> None:
+    chunk = f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+    await resp.write(chunk.encode("utf-8"))
+
+
+async def handle_scan_stream(request: web.Request) -> web.StreamResponse:
+    """Streams real-time ATS scanning progress via SSE and finishes with complete qualification analytics."""
+    try:
+        payload = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON body"}, status=400)
+
+    profile: Dict[str, Any] = payload.get("profile") or {}
+    companies: List[Dict[str, Any]] = payload.get("companies") or []
+    criteria: Dict[str, Any] = payload.get("criteria") or {}
+    force_refresh = bool(payload.get("forceRefresh", False))
+    gemini_key = (payload.get("geminiApiKey") or os.getenv("GEMINI_API_KEY") or "").strip()
+
+    if not companies:
+        return web.json_response({"error": "Select at least one company to scan."}, status=400)
+
+    # Cap per scan to protect public server resources
+    target_companies = [c for c in companies if not c.get("isAgency")][:MAX_COMPANIES_PER_SCAN]
+    agency_companies = [c for c in companies if c.get("isAgency")]
+
+    selected_tracks = criteria.get("tracks") or profile.get("suggestedTracks") or []
+    preferred_locations = criteria.get("locations") or profile.get("preferredLocations") or ["Remote US"]
+    include_intl = bool(criteria.get("includeInternational", False))
+    custom_keywords = criteria.get("customKeywords") or []
+
+    resp = web.StreamResponse(
+        status=200,
+        reason="OK",
+        headers={
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+    await resp.prepare(request)
+
+    total_to_scan = len(target_companies)
+    await _send_sse(resp, "scan_start", {
+        "totalCompanies": total_to_scan,
+        "agencyCount": len(agency_companies),
+    })
+
+    matched_jobs: List[Dict[str, Any]] = []
+    company_summaries: List[Dict[str, Any]] = []
+    gated_companies: List[Dict[str, Any]] = []
+    total_open_roles_scanned = 0
+    completed = 0
+
+    sem = asyncio.Semaphore(6)
+
+    async with create_http_session() as session:
+        async def scan_one(comp: Dict[str, Any]) -> Dict[str, Any]:
+            async with sem:
+                ats_res = await fetch_company_jobs(
+                    session=session,
+                    cache=cache,
+                    company_key=comp["companyKey"],
+                    company_name=comp["companyName"],
+                    force_refresh=force_refresh,
+                )
+                return {"company": comp, "ats": ats_res}
+
+        tasks = [asyncio.create_task(scan_one(c)) for c in target_companies]
+
+        for fut in asyncio.as_completed(tasks):
+            item = await fut
+            comp = item["company"]
+            ats = item["ats"]
+            completed += 1
+
+            raw_jobs = ats.get("jobs") or []
+            total_open_roles_scanned += len(raw_jobs)
+            company_criteria_jobs: List[Dict[str, Any]] = []
+
+            for raw_job in raw_jobs:
+                is_match, track, loc_bucket = matches_criteria(
+                    job=raw_job,
+                    selected_tracks=selected_tracks,
+                    preferred_locations=preferred_locations,
+                    include_international=include_intl,
+                    custom_keywords=custom_keywords,
+                )
+                if not is_match:
+                    continue
+
+                fit = score_job_fit(raw_job, track, loc_bucket, profile)
+                # Sort company's contacts so Recruiters & Hiring Leaders surface first
+                contacts = sorted(
+                    comp.get("contacts") or [],
+                    key=lambda c: (-int(c.get("warmWeight", 0)), c.get("name", "")),
+                )
+                primary_contact = contacts[0] if contacts else None
+
+                job_record = {
+                    "id": raw_job["id"],
+                    "title": raw_job["title"],
+                    "url": raw_job["url"],
+                    "location": raw_job["location"],
+                    "locationBucket": loc_bucket,
+                    "department": raw_job.get("department", ""),
+                    "atsType": raw_job.get("atsType", ats.get("atsType")),
+                    "companyKey": comp["companyKey"],
+                    "companyName": comp["companyName"],
+                    "trackId": track["id"] if track else "other",
+                    "trackLabel": track["label"] if track else "Custom Keyword Match",
+                    "trackGroup": track["group"] if track else "Other",
+                    "description": raw_job.get("description", "")[:1400],
+                    "contacts": contacts,
+                    "primaryContact": primary_contact,
+                    "hasRecruiter": any(c.get("contactType") == "recruiter" for c in contacts),
+                    "hasLeader": any(c.get("contactType") == "hiring_leader" for c in contacts),
+                    "hasPeer": any(c.get("contactType") == "peer" for c in contacts),
+                    "scoredBy": "rubric",
+                    **fit,
+                }
+                if primary_contact:
+                    job_record["outreach"] = generate_outreach_draft(primary_contact, profile, job_record)
+                else:
+                    job_record["outreach"] = {"directDraft": "", "warmIntroDraft": ""}
+
+                company_criteria_jobs.append(job_record)
+
+            matched_jobs.extend(company_criteria_jobs)
+
+            summary = {
+                "companyKey": comp["companyKey"],
+                "companyName": comp["companyName"],
+                "atsType": ats.get("atsType"),
+                "boardUrl": ats.get("boardUrl"),
+                "status": ats.get("status"),
+                "cached": ats.get("cached", False),
+                "totalOpenRoles": len(raw_jobs),
+                "criteriaMatchedCount": len(company_criteria_jobs),
+                "strongFitCount": sum(1 for j in company_criteria_jobs if j["fitTier"] == "strong"),
+                "stretchFitCount": sum(1 for j in company_criteria_jobs if j["fitTier"] == "stretch"),
+                "contacts": comp.get("contacts") or [],
+                "recruiterCount": comp.get("recruiterCount", 0),
+                "leaderCount": comp.get("leaderCount", 0),
+                "peerCount": comp.get("peerCount", 0),
+                "rebrandNote": comp.get("rebrandNote", ""),
+            }
+            company_summaries.append(summary)
+
+            if ats.get("status") != "ok":
+                gated_companies.append(summary)
+
+            await _send_sse(resp, "company_done", {
+                "completed": completed,
+                "total": total_to_scan,
+                "companyName": comp["companyName"],
+                "atsType": ats.get("atsType"),
+                "status": ats.get("status"),
+                "openRoles": len(raw_jobs),
+                "criteriaMatched": len(company_criteria_jobs),
+                "qualifiedMatched": sum(1 for j in company_criteria_jobs if j["qualified"]),
+                "runningTotals": {
+                    "totalOpenRoles": total_open_roles_scanned,
+                    "criteriaMatched": len(matched_jobs),
+                    "strongFit": sum(1 for j in matched_jobs if j["fitTier"] == "strong"),
+                    "stretchFit": sum(1 for j in matched_jobs if j["fitTier"] == "stretch"),
+                },
+            })
+
+        # Sort matched jobs by fitScore descending
+        matched_jobs.sort(key=lambda j: (-j["fitScore"], -int(j["hasRecruiter"]), j["companyName"]))
+
+        # Optional Gemini refinement for top matches if API key provided
+        if gemini_key and matched_jobs:
+            await _send_sse(resp, "llm_refining", {"count": min(12, len(matched_jobs))})
+            await optional_gemini_refine(session, gemini_key, profile, matched_jobs)
+            matched_jobs.sort(key=lambda j: (-j["fitScore"], -int(j["hasRecruiter"]), j["companyName"]))
+
+    # Build Contacts-First view (all contacts from scanned companies + agencies, paired with their company's top matched roles)
+    jobs_by_company: Dict[str, List[Dict[str, Any]]] = {}
+    for j in matched_jobs:
+        jobs_by_company.setdefault(j["companyKey"], []).append(j)
+
+    contact_rows: List[Dict[str, Any]] = []
+    for comp in target_companies + agency_companies:
+        c_jobs = jobs_by_company.get(comp["companyKey"], [])
+        top_job = c_jobs[0] if c_jobs else None
+        for contact in comp.get("contacts") or []:
+            drafts = generate_outreach_draft(contact, profile, top_job)
+            contact_rows.append({
+                **contact,
+                "matchedRoles": [
+                    {
+                        "id": j["id"],
+                        "title": j["title"],
+                        "url": j["url"],
+                        "location": j["location"],
+                        "locationBucket": j["locationBucket"],
+                        "trackLabel": j["trackLabel"],
+                        "fitScore": j["fitScore"],
+                        "fitTier": j["fitTier"],
+                        "fitLabel": j["fitLabel"],
+                    }
+                    for j in c_jobs[:8]
+                ],
+                "matchedRoleCount": len(c_jobs),
+                "bestFitScore": top_job["fitScore"] if top_job else 0,
+                "bestFitTier": top_job["fitTier"] if top_job else "none",
+                **drafts,
+            })
+
+    contact_rows.sort(
+        key=lambda c: (
+            -c["bestFitScore"],
+            -int(c.get("warmWeight", 0)),
+            -c["matchedRoleCount"],
+            c.get("name", ""),
+        )
+    )
+
+    # Compute funnel metrics
+    supported_companies = [s for s in company_summaries if s["status"] == "ok"]
+    companies_with_criteria_roles = sum(1 for s in company_summaries if s["criteriaMatchedCount"] > 0)
+    companies_with_qualified_roles = sum(1 for s in company_summaries if (s["strongFitCount"] + s["stretchFitCount"]) > 0)
+
+    strong_count = sum(1 for j in matched_jobs if j["fitTier"] == "strong")
+    stretch_count = sum(1 for j in matched_jobs if j["fitTier"] == "stretch")
+    low_count = sum(1 for j in matched_jobs if j["fitTier"] == "low")
+    qualified_count = strong_count + stretch_count
+    criteria_count = len(matched_jobs)
+    qual_rate = round((qualified_count / criteria_count) * 100) if criteria_count else 0
+
+    # Strip raw long descriptions before sending final JSON payload to keep browser snappy
+    for j in matched_jobs:
+        j.pop("description", None)
+
+    final_payload = {
+        "funnel": {
+            "companiesScanned": total_to_scan,
+            "supportedAtsCompanies": len(supported_companies),
+            "gatedOrUnsupportedCompanies": len(gated_companies),
+            "agencyCompanies": len(agency_companies),
+            "companiesWithCriteriaRoles": companies_with_criteria_roles,
+            "companiesWithQualifiedRoles": companies_with_qualified_roles,
+            "totalOpenRolesChecked": total_open_roles_scanned,
+            "criteriaMatchedRoles": criteria_count,
+            "qualifiedRoles": qualified_count,
+            "strongFitRoles": strong_count,
+            "stretchFitRoles": stretch_count,
+            "lowFitRoles": low_count,
+            "qualificationRatePct": qual_rate,
+            "warmRecruiterJobs": sum(1 for j in matched_jobs if j["qualified"] and j["hasRecruiter"]),
+            "warmLeaderJobs": sum(1 for j in matched_jobs if j["qualified"] and j["hasLeader"]),
+            "warmPeerJobs": sum(1 for j in matched_jobs if j["qualified"] and j["hasPeer"]),
+            "localQualifiedRoles": sum(1 for j in matched_jobs if j["qualified"] and j["locationBucket"] == "local"),
+            "remoteQualifiedRoles": sum(1 for j in matched_jobs if j["qualified"] and j["locationBucket"] == "remote_us"),
+        },
+        "jobs": matched_jobs,
+        "contacts": contact_rows,
+        "companies": company_summaries,
+        "gatedCompanies": gated_companies,
+        "tracks": TRACK_DEFINITIONS,
+        "llmUsed": bool(gemini_key and matched_jobs),
+    }
+
+    await _send_sse(resp, "scan_complete", final_payload)
+    await resp.write_eof()
+    return resp
+
+
+def create_app() -> web.Application:
+    app = web.Application(client_max_size=15 * 1024 * 1024)  # 15 MB upload limit
+    app.router.add_get("/", handle_index)
+    app.router.add_get("/api/health", handle_health)
+    app.router.add_get("/api/tracks", handle_tracks)
+    app.router.add_get("/api/demo-inputs", handle_demo_inputs)
+    app.router.add_post("/api/parse-resume", handle_parse_resume)
+    app.router.add_post("/api/parse-linkedin", handle_parse_linkedin)
+    app.router.add_post("/api/scan", handle_scan_stream)
+    app.router.add_static("/", WEB_DIR, show_index=False)
+    return app
+
+
+if __name__ == "__main__":
+    port = int(os.getenv("PORT", "8787"))
+    host = os.getenv("HOST", "0.0.0.0")
+    print(f"WarmPath server running on http://localhost:{port}")
+    web.run_app(create_app(), host=host, port=port, print=None)

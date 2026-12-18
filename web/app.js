@@ -3,6 +3,7 @@
 
   const STORAGE_THEME = 'warmpath.v1.theme';
   const STORAGE_EDITS = 'warmpath.v1.outreachEdits';
+  const STORAGE_KNOWN = 'warmpath.v1.knownContacts';
 
   const CTYPE_LABELS = {
     recruiter: 'Recruiter',
@@ -38,7 +39,9 @@
     search: '',
     sortBy: 'fit',
     openDrawers: new Set(),
-    edits: loadJson(STORAGE_EDITS, {})
+    expandedContactJobs: new Set(),
+    edits: loadJson(STORAGE_EDITS, {}),
+    knownContacts: new Set(loadJson(STORAGE_KNOWN, []))
   };
 
   const els = {
@@ -604,6 +607,28 @@
   }
 
   // Outreach state helpers
+  function contactKey(c) {
+    if (!c) return '';
+    const url = (c.linkedinUrl || '').trim().toLowerCase().replace(/\/+$/, '');
+    if (url) return url;
+    return `${(c.name || '').trim().toLowerCase()}::${(c.company || '').trim().toLowerCase()}`;
+  }
+
+  function isKnownContact(c) {
+    return state.knownContacts.has(contactKey(c));
+  }
+
+  function jobKnownContacts(job) {
+    return (job.contacts || []).filter((c) => isKnownContact(c));
+  }
+
+  function toggleKnownContact(key, checked) {
+    if (!key) return;
+    if (checked) state.knownContacts.add(key);
+    else state.knownContacts.delete(key);
+    saveJson(STORAGE_KNOWN, Array.from(state.knownContacts));
+  }
+
   function getStatus(key) {
     return state.edits[key]?.status || 'to_review';
   }
@@ -784,13 +809,15 @@
       </button>
     `).join('');
 
+    const knownJobsCount = (state.scanResult.jobs || []).filter((j) => jobKnownContacts(j).length > 0).length;
     const warmOpts = [
+      { id: 'known', label: `★ Personally know (${knownJobsCount})`, extraClass: 'pill-known' },
       { id: 'recruiter', label: 'Has Recruiter' },
       { id: 'leader', label: 'Has Hiring Leader' },
       { id: 'peer', label: 'Has Peer Referrer' }
     ];
     els.warmPathPills.innerHTML = warmOpts.map((w) => `
-      <button type="button" class="pill${state.filterWarmPaths.has(w.id) ? ' active' : ''}" data-warm-pill="${w.id}">${w.label}</button>
+      <button type="button" class="pill ${w.extraClass || ''}${state.filterWarmPaths.has(w.id) ? ' active' : ''}" data-warm-pill="${w.id}">${w.label}</button>
     `).join('');
 
     const locOpts = [
@@ -822,11 +849,18 @@
       if (state.filterCompany && j.companyName !== state.filterCompany) return false;
 
       if (state.filterWarmPaths.size > 0) {
-        const ok =
-          (state.filterWarmPaths.has('recruiter') && j.hasRecruiter) ||
-          (state.filterWarmPaths.has('leader') && j.hasLeader) ||
-          (state.filterWarmPaths.has('peer') && j.hasPeer);
-        if (!ok) return false;
+        const hasKnown = jobKnownContacts(j).length > 0;
+        // If "Personally know" is active, ALWAYS require at least one personally-known contact;
+        // any other warm-path pills (Recruiter/Leader/Peer) act as OR among themselves.
+        if (state.filterWarmPaths.has('known') && !hasKnown) return false;
+        const roleFilters = ['recruiter', 'leader', 'peer'].filter((k) => state.filterWarmPaths.has(k));
+        if (roleFilters.length > 0) {
+          const ok =
+            (state.filterWarmPaths.has('recruiter') && j.hasRecruiter) ||
+            (state.filterWarmPaths.has('leader') && j.hasLeader) ||
+            (state.filterWarmPaths.has('peer') && j.hasPeer);
+          if (!ok) return false;
+        }
       }
 
       if (state.filterLocations.size > 0 && !state.filterLocations.has(j.locationBucket)) return false;
@@ -845,6 +879,11 @@
     });
 
     list.sort((a, b) => {
+      if (state.sortBy === 'known') {
+        const ak = jobKnownContacts(a).length > 0 ? 1 : 0;
+        const bk = jobKnownContacts(b).length > 0 ? 1 : 0;
+        return bk - ak || b.fitScore - a.fitScore || (b.hasRecruiter ? 1 : 0) - (a.hasRecruiter ? 1 : 0);
+      }
       if (state.sortBy === 'recruiter') return (b.hasRecruiter ? 1 : 0) - (a.hasRecruiter ? 1 : 0) || b.fitScore - a.fitScore;
       if (state.sortBy === 'company') return a.companyName.localeCompare(b.companyName) || b.fitScore - a.fitScore;
       return b.fitScore - a.fitScore || (b.hasRecruiter ? 1 : 0) - (a.hasRecruiter ? 1 : 0);
@@ -872,17 +911,31 @@
         const directText = getDraft(j.id, 'directDraft', j.outreach?.directDraft);
         const warmText = getDraft(j.id, 'warmIntroDraft', j.outreach?.warmIntroDraft);
         const locCls = j.locationBucket === 'local' ? 'local' : (j.locationBucket === 'remote_us' ? 'remote' : '');
-        const contactsHtml = (j.contacts || []).slice(0, 3).map((c) => `
-          <div class="contact-mini">
-            <div style="min-width:0;">
-              ${c.linkedinUrl
-                ? `<a class="contact-mini-name" href="${esc(c.linkedinUrl)}" target="_blank" rel="noopener noreferrer">${esc(c.name)}</a>`
-                : `<div class="contact-mini-name">${esc(c.name)}</div>`}
-              <div class="contact-mini-pos">${esc(c.position)}</div>
+        const sortedContacts = [...(j.contacts || [])].sort((a, b) => (isKnownContact(b) ? 1 : 0) - (isKnownContact(a) ? 1 : 0));
+        const knownHere = sortedContacts.filter((c) => isKnownContact(c));
+        const showAllContacts = state.expandedContactJobs.has(j.id);
+        const visibleContacts = showAllContacts ? sortedContacts : sortedContacts.slice(0, 3);
+        const hiddenCount = sortedContacts.length - visibleContacts.length;
+
+        const contactsHtml = visibleContacts.map((c) => {
+          const cKey = contactKey(c);
+          const known = isKnownContact(c);
+          return `
+            <div class="contact-mini${known ? ' is-known' : ''}">
+              <div style="min-width:0; flex:1;">
+                ${c.linkedinUrl
+                  ? `<a class="contact-mini-name" href="${esc(c.linkedinUrl)}" target="_blank" rel="noopener noreferrer">${esc(c.name)}</a>`
+                  : `<div class="contact-mini-name">${esc(c.name)}</div>`}
+                <div class="contact-mini-pos">${esc(c.position)}</div>
+                <label class="know-check-label${known ? ' checked' : ''}" title="Mark if you personally know this contact and they would vouch for you">
+                  <input type="checkbox" data-know-contact="${esc(cKey)}" ${known ? 'checked' : ''} />
+                  <span>${known ? '★ Know personally' : 'Know personally'}</span>
+                </label>
+              </div>
+              <span class="ctype-badge ctype-${esc(c.contactType)}">${esc(CTYPE_LABELS[c.contactType] || 'Contact')}</span>
             </div>
-            <span class="ctype-badge ctype-${esc(c.contactType)}">${esc(CTYPE_LABELS[c.contactType] || 'Contact')}</span>
-          </div>
-        `).join('');
+          `;
+        }).join('');
 
         return `
           <article class="job-card" data-job-id="${esc(j.id)}">
@@ -896,6 +949,7 @@
                 <div class="job-top-line">
                   <span class="job-company">${esc(j.companyName)}</span>
                   <span class="ats-tag">${esc(j.atsType || 'ATS')}</span>
+                  ${knownHere.length ? `<span class="known-pill-badge">★ Personally know (${knownHere.length})</span>` : ''}
                   ${j.scoredBy === 'gemini-2.5-flash' ? '<span class="meta-badge remote">Gemini AI</span>' : ''}
                 </div>
                 <a class="job-title-link" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer">${esc(j.title)} ↗</a>
@@ -910,11 +964,13 @@
                 </div>
               </div>
 
-              <div class="warm-path-box">
+              <div class="warm-path-box${knownHere.length ? ' has-known' : ''}">
                 <div class="warm-path-head">
-                  <span class="warm-path-title">1st-Degree Warm Path (${(j.contacts || []).length})</span>
+                  <span class="warm-path-title">1st-Degree Warm Path (${sortedContacts.length})</span>
+                  ${knownHere.length ? `<span class="known-pill-badge">★ ${knownHere.length} known</span>` : ''}
                 </div>
                 ${contactsHtml}
+                ${hiddenCount > 0 ? `<button type="button" class="show-more-contacts" data-expand-contacts="${esc(j.id)}">+ Show ${hiddenCount} more ${hiddenCount === 1 ? 'contact' : 'contacts'}</button>` : (showAllContacts && sortedContacts.length > 3 ? `<button type="button" class="show-more-contacts" data-expand-contacts="${esc(j.id)}">Show fewer</button>` : '')}
                 <div class="warm-actions">
                   <select class="status-select" data-status-key="${esc(j.id)}" data-status="${esc(status)}" aria-label="Outreach status">
                     ${STATUS_OPTIONS.map((o) => `<option value="${o.id}"${o.id === status ? ' selected' : ''}>${o.label}</option>`).join('')}
@@ -960,8 +1016,12 @@
         if (state.filterCompany && c.company !== state.filterCompany) return false;
         if (state.fitTab !== 'all' && c.bestFitTier !== state.fitTab) return false;
         if (state.filterWarmPaths.size > 0) {
-          const mapType = c.contactType === 'hiring_leader' ? 'leader' : c.contactType;
-          if (!state.filterWarmPaths.has(mapType)) return false;
+          if (state.filterWarmPaths.has('known') && !isKnownContact(c)) return false;
+          const roleFilters = ['recruiter', 'leader', 'peer'].filter((k) => state.filterWarmPaths.has(k));
+          if (roleFilters.length > 0) {
+            const mapType = c.contactType === 'hiring_leader' ? 'leader' : c.contactType;
+            if (!state.filterWarmPaths.has(mapType)) return false;
+          }
         }
         if (state.filterStatuses.size > 0 && !state.filterStatuses.has(getStatus(c.id))) return false;
         if (q) {
@@ -970,6 +1030,10 @@
         }
         return true;
       });
+
+      if (state.sortBy === 'known') {
+        contacts.sort((a, b) => (isKnownContact(b) ? 1 : 0) - (isKnownContact(a) ? 1 : 0) || b.bestFitScore - a.bestFitScore);
+      }
 
       els.explorerCount.textContent = `Showing ${contacts.length} of ${(state.scanResult.contacts || []).length} 1st-degree contacts`;
       els.jobsList.hidden = true;
@@ -985,6 +1049,8 @@
       els.contactsList.innerHTML = contacts.map((c) => {
         const status = getStatus(c.id);
         const directText = getDraft(c.id, 'directDraft', c.directDraft);
+        const cKey = contactKey(c);
+        const known = isKnownContact(c);
         const rolesHtml = (c.matchedRoles || []).length
           ? (c.matchedRoles || []).slice(0, 4).map((r) => `
               <div class="contact-role-item">
@@ -1003,6 +1069,10 @@
                   : `<div class="contact-mini-name" style="font-size:15px;">${esc(c.name)}</div>`}
                 <div style="font-size:13px; font-weight:600; margin-top:2px;">${esc(c.company)}</div>
                 <div class="contact-mini-pos">${esc(c.position)}</div>
+                <label class="know-check-label${known ? ' checked' : ''}" style="margin-top:6px;">
+                  <input type="checkbox" data-know-contact="${esc(cKey)}" ${known ? 'checked' : ''} />
+                  <span>${known ? '★ Know personally' : 'Know personally'}</span>
+                </label>
               </div>
               <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
                 <span class="ctype-badge ctype-${esc(c.contactType)}">${esc(CTYPE_LABELS[c.contactType] || 'Contact')}</span>
@@ -1089,7 +1159,7 @@
   function exportJobsCsv() {
     if (!state.scanResult) return;
     const jobs = getFilteredJobs();
-    const header = ['Fit Score', 'Fit Tier', 'Company', 'Job Title', 'Direct Job URL', 'Location', 'Track', 'Matched Skills', 'Potential Gaps', '1st-Degree Contacts', 'Outreach Status', 'Direct Outreach Draft'];
+    const header = ['Fit Score', 'Fit Tier', 'Company', 'Job Title', 'Direct Job URL', 'Location', 'Track', 'Matched Skills', 'Potential Gaps', 'Personally Known Contacts', '1st-Degree Contacts', 'Outreach Status', 'Direct Outreach Draft'];
     const lines = [header.map(csvCell).join(',')];
     for (const j of jobs) {
       lines.push([
@@ -1102,6 +1172,7 @@
         j.trackLabel,
         (j.matchedSkills || []).join('; '),
         (j.missingSkills || []).join('; '),
+        jobKnownContacts(j).map((c) => `${c.name} (${c.position})`).join(' | '),
         (j.contacts || []).map((c) => `${c.name} (${c.position})`).join(' | '),
         getStatus(j.id),
         getDraft(j.id, 'directDraft', j.outreach?.directDraft)
@@ -1335,9 +1406,18 @@
     els.btnClearExplorer.addEventListener('click', () => { resetExplorerFilters(); renderDashboard(); });
     els.btnEmptyReset.addEventListener('click', () => { resetExplorerFilters(); renderDashboard(); });
 
-    // Explorer delegation (drawer toggle, copy, copy+sent, draft edit, status change)
+    // Explorer delegation (drawer toggle, expand contacts, copy, copy+sent, draft edit, know-personally, status change)
     const exp = document.getElementById('explorer-section');
     exp.addEventListener('click', async (e) => {
+      const expandBtn = e.target.closest('[data-expand-contacts]');
+      if (expandBtn) {
+        const jid = expandBtn.dataset.expandContacts;
+        if (state.expandedContactJobs.has(jid)) state.expandedContactJobs.delete(jid);
+        else state.expandedContactJobs.add(jid);
+        renderExplorerContent();
+        return;
+      }
+
       const toggleBtn = e.target.closest('[data-toggle-drawer]');
       if (toggleBtn) {
         const id = toggleBtn.dataset.toggleDrawer;
@@ -1388,6 +1468,15 @@
     });
 
     exp.addEventListener('change', (e) => {
+      const knowCb = e.target.closest('[data-know-contact]');
+      if (knowCb) {
+        toggleKnownContact(knowCb.dataset.knowContact, knowCb.checked);
+        renderExplorerControls();
+        renderExplorerContent();
+        showToast(knowCb.checked ? 'Marked as personally known (synced across all roles at this company)' : 'Removed from personally known contacts');
+        return;
+      }
+
       const sel = e.target.closest('[data-status-key]');
       if (!sel) return;
       saveEdit(sel.dataset.statusKey, { status: sel.value });

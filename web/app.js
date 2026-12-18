@@ -83,6 +83,12 @@
     btnResumeScan: document.getElementById('btn-resume-scan'),
     btnViewSavedResults: document.getElementById('btn-view-saved-results'),
     btnClearSavedScan: document.getElementById('btn-clear-saved-scan'),
+    dashActionBar: document.getElementById('dash-action-bar'),
+    dashActionTitle: document.getElementById('dash-action-title'),
+    dashActionSub: document.getElementById('dash-action-sub'),
+    btnDashResume: document.getElementById('btn-dash-resume'),
+    dashResumeLabel: document.getElementById('dash-resume-label'),
+    btnDashNewScan: document.getElementById('btn-dash-new-scan'),
 
     // Step 1
     cardStep1: document.getElementById('card-step-1'),
@@ -1059,9 +1065,31 @@
     els.navOutreachBadge.textContent = `${count} contacted`;
   }
 
+  function renderDashboardActionBar() {
+    if (!els.dashActionBar) return;
+    const saved = loadSavedScan();
+    const remaining = saved ? (saved.remainingEmployers || []).length : 0;
+    const done = saved ? (saved.finishedOverall || 0) : (state.scanResult?.funnel?.companiesScanned || 0);
+    const total = saved ? (saved.totalEmployers || done) : done;
+
+    if (remaining > 0) {
+      els.dashActionBar.classList.add('is-partial');
+      els.dashActionTitle.textContent = `Scan paused · Showing results from ${done} of ${total} companies (${remaining} left)`;
+      els.dashActionSub.textContent = 'Pick up right where you left off in 1 click, or tweak your filters for a fresh scan.';
+      els.dashResumeLabel.textContent = `Resume remaining (${remaining} ${remaining === 1 ? 'company' : 'companies'})`;
+      els.btnDashResume.hidden = false;
+    } else {
+      els.dashActionBar.classList.remove('is-partial');
+      els.dashActionTitle.textContent = `Scan complete · ${done} ${done === 1 ? 'company' : 'companies'} checked`;
+      els.dashActionSub.textContent = 'Want to pick more companies, change your target city/work style, or upload a new resume?';
+      els.btnDashResume.hidden = true;
+    }
+  }
+
   // Dashboard Rendering
   function renderDashboard() {
     if (!state.scanResult) return;
+    renderDashboardActionBar();
     updateNavContacted();
     renderFunnel();
     renderCharts();
@@ -1641,6 +1669,19 @@
       els.btnClearSavedScan.addEventListener('click', () => {
         clearSavedScan();
         showToast('Cleared saved scan progress from your browser');
+      });
+    }
+    if (els.btnDashResume) {
+      els.btnDashResume.addEventListener('click', () => {
+        const saved = loadSavedScan();
+        if (saved && (saved.remainingEmployers || []).length) runLiveScan(saved);
+      });
+    }
+    if (els.btnDashNewScan) {
+      els.btnDashNewScan.addEventListener('click', () => {
+        els.setupWorkspace.hidden = false;
+        renderResumeBanner();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       });
     }
     if (els.btnStopScan) {

@@ -2058,6 +2058,49 @@ code {
   color: var(--text);
 }
 
+/* Dashboard Top Action Bar (Resume / New Scan) */
+.dash-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  margin-bottom: 20px;
+  padding: 13px 18px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-xs);
+}
+
+.dash-action-bar.is-partial {
+  background: color-mix(in srgb, var(--amber-soft) 55%, var(--bg-card));
+  border-color: color-mix(in srgb, var(--amber) 45%, var(--border));
+}
+
+.dash-action-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dash-action-copy strong {
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.dash-action-copy span {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.dash-action-btns {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* Browser-Only Scan Resume Banner */
 .resume-banner {
   display: flex;

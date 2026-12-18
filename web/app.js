@@ -263,9 +263,17 @@
     if (profile.portfolioUrl) metaParts.push(profile.portfolioUrl);
     els.profMeta.textContent = metaParts.filter(Boolean).join(' · ');
 
-    els.profSkills.innerHTML = (profile.skills || []).slice(0, 12)
+    const skillChips = [...(profile.skills || [])];
+    for (const term of (profile.dynamicTerms || [])) {
+      if (skillChips.length >= 12) break;
+      const pretty = term.length <= 4 ? term.toUpperCase() : term.replace(/\b\w/g, (c) => c.toUpperCase());
+      if (!skillChips.some((s) => s.toLowerCase().includes(term.toLowerCase()))) {
+        skillChips.push(pretty);
+      }
+    }
+    els.profSkills.innerHTML = skillChips.slice(0, 12)
       .map((s) => `<span class="skill-chip">${esc(s)}</span>`)
-      .join('') || '<span class="skill-chip">Generalist</span>';
+      .join('') || '<span class="skill-chip">Resume text extracted</span>';
 
     els.criteriaLocations.value = (profile.preferredLocations || ['Remote US']).join(', ');
     renderTrackPicker();

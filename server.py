@@ -154,7 +154,7 @@ async def handle_scan_stream(request: web.Request) -> web.StreamResponse:
     target_companies = [c for c in companies if not c.get("isAgency")][:MAX_COMPANIES_PER_SCAN]
     agency_companies = [c for c in companies if c.get("isAgency")]
 
-    selected_tracks = criteria.get("tracks") or profile.get("suggestedTracks") or []
+    selected_tracks = criteria["tracks"] if "tracks" in criteria else (profile.get("suggestedTracks") or [])
     preferred_locations = criteria.get("locations") or profile.get("preferredLocations") or ["Remote US"]
     include_intl = bool(criteria.get("includeInternational", False))
     custom_keywords = criteria.get("customKeywords") or []
@@ -216,6 +216,7 @@ async def handle_scan_stream(request: web.Request) -> web.StreamResponse:
                     preferred_locations=preferred_locations,
                     include_international=include_intl,
                     custom_keywords=custom_keywords,
+                    profile=profile,
                 )
                 if not is_match:
                     continue

@@ -63,6 +63,17 @@
     videoModalBackdrop: document.getElementById('video-modal-backdrop'),
     btnCloseVideo: document.getElementById('btn-close-video'),
     explainerVideo: document.getElementById('explainer-video'),
+    privacyModal: document.getElementById('privacy-modal'),
+    privacyModalBackdrop: document.getElementById('privacy-modal-backdrop'),
+    btnOpenPrivacyNav: document.getElementById('btn-open-privacy-nav'),
+    btnOpenPrivacyStrip: document.getElementById('btn-open-privacy-strip'),
+    btnWatchPrivacyVideo: document.getElementById('btn-watch-privacy-video'),
+    btnOpenPrivacyFooter: document.getElementById('btn-open-privacy-footer'),
+    btnClosePrivacy: document.getElementById('btn-close-privacy'),
+    btnPrivacyDone: document.getElementById('btn-privacy-done'),
+    privacyVideo: document.getElementById('privacy-video'),
+    btnClearLocalModal: document.getElementById('btn-clear-local-modal'),
+    btnClearLocalFooter: document.getElementById('btn-clear-local-footer'),
 
     // Step 1
     cardStep1: document.getElementById('card-step-1'),
@@ -1654,9 +1665,46 @@
     if (els.btnCloseVideo) els.btnCloseVideo.addEventListener('click', closeVideoModal);
     if (els.videoModalBackdrop) els.videoModalBackdrop.addEventListener('click', closeVideoModal);
 
+    function openPrivacyModal(autoPlay = false) {
+      if (!els.privacyModal) return;
+      els.privacyModal.hidden = false;
+      if (autoPlay && els.privacyVideo) {
+        els.privacyVideo.currentTime = 0;
+        els.privacyVideo.play().catch(() => {});
+      }
+    }
+    function closePrivacyModal() {
+      if (els.privacyVideo) els.privacyVideo.pause();
+      if (els.privacyModal) els.privacyModal.hidden = true;
+    }
+    function clearLocalBrowserData() {
+      localStorage.removeItem(STORAGE_EDITS);
+      localStorage.removeItem(STORAGE_KNOWN);
+      state.outreachEdits = {};
+      state.knownContacts = new Set();
+      if (state.scanResult) {
+        updateOutreachBadge();
+        renderExplorerControls();
+        renderExplorerContent();
+      }
+      closePrivacyModal();
+      showToast('Cleared all saved checkboxes and notes from your browser');
+    }
+
+    if (els.btnOpenPrivacyNav) els.btnOpenPrivacyNav.addEventListener('click', () => openPrivacyModal(false));
+    if (els.btnOpenPrivacyStrip) els.btnOpenPrivacyStrip.addEventListener('click', () => openPrivacyModal(false));
+    if (els.btnWatchPrivacyVideo) els.btnWatchPrivacyVideo.addEventListener('click', () => openPrivacyModal(true));
+    if (els.btnOpenPrivacyFooter) els.btnOpenPrivacyFooter.addEventListener('click', () => openPrivacyModal(false));
+    if (els.btnClosePrivacy) els.btnClosePrivacy.addEventListener('click', closePrivacyModal);
+    if (els.btnPrivacyDone) els.btnPrivacyDone.addEventListener('click', closePrivacyModal);
+    if (els.privacyModalBackdrop) els.privacyModalBackdrop.addEventListener('click', closePrivacyModal);
+    if (els.btnClearLocalModal) els.btnClearLocalModal.addEventListener('click', clearLocalBrowserData);
+    if (els.btnClearLocalFooter) els.btnClearLocalFooter.addEventListener('click', clearLocalBrowserData);
+
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         closeVideoModal();
+        closePrivacyModal();
         els.exportDropdown.classList.remove('open');
         document.querySelectorAll('.info-tip.is-open').forEach((el) => el.classList.remove('is-open'));
       } else if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) && !els.resultsDashboard.hidden) {

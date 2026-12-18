@@ -2020,6 +2020,167 @@ code {
   accent-color: var(--accent);
 }
 
+.privacy-badge-btn {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease;
+}
+
+.privacy-badge-btn:hover {
+  border-color: var(--emerald);
+  color: var(--text);
+}
+
+/* Privacy Trust Strip */
+.trust-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  margin-bottom: 18px;
+  padding: 13px 18px;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--emerald-soft) 55%, var(--bg-card));
+  border: 1px solid color-mix(in srgb, var(--emerald) 30%, var(--border));
+}
+
+.trust-items {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 18px;
+  flex: 1 1 680px;
+}
+
+.trust-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.trust-item strong {
+  display: block;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.trust-item span {
+  color: var(--text-muted);
+}
+
+.trust-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  border-radius: 8px;
+  background: var(--emerald-soft);
+  color: var(--emerald);
+  margin-top: 1px;
+}
+
+.trust-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.btn-privacy-video {
+  background: var(--emerald-soft);
+  color: var(--emerald);
+  border: 1px solid color-mix(in srgb, var(--emerald) 45%, transparent);
+  font-weight: 600;
+}
+
+.btn-privacy-video:hover {
+  background: var(--emerald);
+  color: #ffffff;
+}
+
+.trust-more-link {
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.privacy-video-frame {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+/* Footer & Privacy Promise Modal */
+.site-footer {
+  margin-top: 36px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.footer-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.privacy-modal-dialog {
+  max-width: 680px;
+}
+
+.privacy-modal-body {
+  padding: 18px 22px 20px;
+  max-height: 75vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.privacy-qa h4 {
+  margin: 0 0 4px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.privacy-qa p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.privacy-modal-foot {
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+@media (max-width: 860px) {
+  .trust-items {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Explainer Video CTA & Modal */
 .hero-demo-wrap {
   display: inline-flex;

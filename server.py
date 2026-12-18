@@ -317,12 +317,15 @@ async def handle_scan_stream(request: web.Request) -> web.StreamResponse:
             await _send_sse(resp, "company_done", {
                 "completed": completed,
                 "total": total_to_scan,
+                "companyKey": comp["companyKey"],
                 "companyName": comp["companyName"],
                 "atsType": ats.get("atsType"),
                 "status": ats.get("status"),
                 "openRoles": len(raw_jobs),
                 "criteriaMatched": len(company_criteria_jobs),
                 "qualifiedMatched": sum(1 for j in company_criteria_jobs if j["qualified"]),
+                "jobs": company_criteria_jobs,
+                "companySummary": summary,
                 "runningTotals": {
                     "totalOpenRoles": total_open_roles_scanned,
                     "criteriaMatched": len(matched_jobs),

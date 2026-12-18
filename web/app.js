@@ -438,7 +438,7 @@
       `;
     }).join('');
 
-    const batchCount = Math.ceil(state.selectedCompanyKeys.size / 35);
+    const batchCount = Math.ceil(state.selectedCompanyKeys.size / 20);
     const batchNote = batchCount > 1 ? ` · auto-batched in ${batchCount} waves` : '';
     els.pickerSelectedCount.textContent = `${state.selectedCompanyKeys.size} of ${state.network.employerCompanies} employers selected${batchNote}`;
   }
@@ -672,6 +672,55 @@
     };
   }
 
+  function buildPartialBatch(waveJobs, waveSummaries, agencies) {
+    const jobsByComp = new Map();
+    for (const j of waveJobs) {
+      if (!jobsByComp.has(j.companyKey)) jobsByComp.set(j.companyKey, []);
+      jobsByComp.get(j.companyKey).push(j);
+    }
+    const contacts = [];
+    for (const comp of [...waveSummaries, ...(agencies || [])]) {
+      const cJobs = (jobsByComp.get(comp.companyKey) || []).sort((a, b) => b.fitScore - a.fitScore);
+      const topJob = cJobs[0] || null;
+      for (const c of comp.contacts || []) {
+        contacts.push({
+          ...c,
+          companyKey: comp.companyKey,
+          companyName: comp.companyName,
+          isAgency: Boolean(comp.isAgency),
+          boardUrl: comp.boardUrl || '',
+          atsStatus: comp.status || (comp.isAgency ? 'agency' : 'unsupported'),
+          matchedRoleCount: cJobs.length,
+          qualifiedRoleCount: cJobs.filter((j) => j.qualified).length,
+          bestFitScore: topJob ? topJob.fitScore : 0,
+          topRoles: cJobs.slice(0, 3).map((j) => ({ id: j.id, title: j.title, url: j.url, fitScore: j.fitScore, fitTier: j.fitTier })),
+          outreach: topJob ? (topJob.outreach || { directDraft: '', warmIntroDraft: '' }) : { directDraft: '', warmIntroDraft: '' }
+        });
+      }
+    }
+    const gatedCompanies = waveSummaries.filter((s) => s.status !== 'ok');
+    const totalOpenRolesChecked = waveSummaries.reduce((acc, s) => acc + (s.totalOpenRoles || 0), 0);
+    return {
+      funnel: {
+        companiesScanned: waveSummaries.length,
+        supportedAtsCompanies: waveSummaries.filter((s) => s.status === 'ok').length,
+        gatedOrUnsupportedCompanies: gatedCompanies.length,
+        agencyCompanies: (agencies || []).length,
+        totalOpenRolesChecked,
+        criteriaMatchedRoles: waveJobs.length,
+        strongFitRoles: waveJobs.filter((j) => j.fitTier === 'strong').length,
+        stretchFitRoles: waveJobs.filter((j) => j.fitTier === 'stretch').length,
+        lowFitRoles: waveJobs.filter((j) => j.fitTier === 'low').length
+      },
+      jobs: waveJobs,
+      contacts,
+      companies: waveSummaries,
+      gatedCompanies,
+      tracks: state.tracks,
+      llmUsed: false
+    };
+  }
+
   async function runLiveScan(resumeData = null) {
     let profile;
     let employers;
@@ -755,7 +804,7 @@
       baseStretchRoles = 0;
     }
 
-    const BATCH_SIZE = 35;
+    const BATCH_SIZE = 20;
     const chunks = [];
     for (let i = 0; i < employers.length; i += BATCH_SIZE) {
       chunks.push(employers.slice(i, i + BATCH_SIZE));
@@ -763,6 +812,10 @@
 
     scanStoppedEarly = false;
     isScanning = true;
+    const checkedCompanyKeys = new Set();
+    let currentWaveJobs = [];
+    let currentWaveSummaries = [];
+    let currentWaveAgencies = [];
 
     const initPct = Math.max(4, Math.round((finishedOverall / Math.max(1, totalEmployers)) * 100));
     els.setupWorkspace.hidden = true;
@@ -787,6 +840,9 @@
         if (scanStoppedEarly) break;
         const chunk = chunks[bIdx];
         const batchCompanies = (bIdx === 0 && agencies.length) ? [...chunk, ...agencies] : chunk;
+        currentWaveJobs = [];
+        currentWaveSummaries = [];
+        currentWaveAgencies = bIdx === 0 ? agencies : [];
 
         const payload = {
           profile,
@@ -826,6 +882,9 @@
 
             if (parsed.event === 'company_done') {
               const d = parsed.data;
+              if (d.companyKey) checkedCompanyKeys.add(d.companyKey);
+              if (Array.isArray(d.jobs) && d.jobs.length) currentWaveJobs.push(...d.jobs);
+              if (d.companySummary) currentWaveSummaries.push(d.companySummary);
               const currentDone = finishedOverall + d.completed;
               const pct = Math.round((currentDone / Math.max(1, totalEmployers)) * 100);
               els.scanPct.textContent = `${pct}%`;
@@ -854,6 +913,8 @@
 
         if (batchResult) {
           completedBatches.push(batchResult);
+          currentWaveJobs = [];
+          currentWaveSummaries = [];
           finishedOverall += chunk.length;
           baseOpenRoles += batchResult.funnel.totalOpenRolesChecked || 0;
           baseCriteriaRoles += batchResult.funnel.criteriaMatchedRoles || 0;
@@ -873,6 +934,20 @@
         }
       }
     } catch (err) {
+      // Preserve every single company already scanned in the current interrupted wave!
+      if (currentWaveSummaries.length > 0) {
+        completedBatches.push(buildPartialBatch(currentWaveJobs, currentWaveSummaries, currentWaveAgencies));
+        finishedOverall += currentWaveSummaries.length;
+        const remainingEmployers = employers.filter((e) => !checkedCompanyKeys.has(e.companyKey));
+        saveScanCheckpoint({
+          profile,
+          criteria,
+          totalEmployers,
+          finishedOverall,
+          remainingEmployers,
+          completedBatches
+        });
+      }
       if (err.name !== 'AbortError') {
         if (!completedBatches.length) {
           els.scanProgressPanel.hidden = true;
@@ -880,7 +955,7 @@
           showToast(`Scan error: ${err.message}`);
           return;
         }
-        showToast(`Stopped on error — showing ${completedBatches.length} completed wave(s)`);
+        showToast(`Stopped on error — showing ${finishedOverall} scanned companies`);
       }
     } finally {
       scanAbortController = null;
@@ -890,7 +965,7 @@
     if (!completedBatches.length) {
       els.scanProgressPanel.hidden = true;
       els.setupWorkspace.hidden = false;
-      showToast('Scan cancelled before first wave completed');
+      showToast('Scan cancelled before any companies finished');
       return;
     }
 
@@ -1652,7 +1727,7 @@
       const key = cb.dataset.companyCheck;
       if (cb.checked) state.selectedCompanyKeys.add(key);
       else state.selectedCompanyKeys.delete(key);
-      const batchCount = Math.ceil(state.selectedCompanyKeys.size / 35);
+      const batchCount = Math.ceil(state.selectedCompanyKeys.size / 20);
       const batchNote = batchCount > 1 ? ` · auto-batched in ${batchCount} waves` : '';
       els.pickerSelectedCount.textContent = `${state.selectedCompanyKeys.size} of ${state.network.employerCompanies} employers selected${batchNote}`;
       updateRunButton();

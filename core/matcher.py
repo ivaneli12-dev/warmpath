@@ -50,24 +50,62 @@ GENERIC_TITLE_WORDS = {
 }
 
 
-def _classify_location(loc_str: str, preferred_locations: List[str]) -> Tuple[str, bool, bool]:
+def _detect_work_mode(loc_str: str, title: str = "", description: str = "") -> str:
+    """Classify a role as 'remote', 'hybrid', or 'onsite'."""
+    loc_low = (loc_str or "").lower()
+    head_low = f"{loc_low} {(title or '').lower()} {(description or '')[:500].lower()}"
+    if any(tok in loc_low for tok in ["hybrid"]) or re.search(r"\bhybrid\b|\bdays?\s*(?:a|per)\s*week\s*in\s*office\b", head_low):
+        return "hybrid"
+    if any(tok in loc_low for tok in ["remote", "distributed", "virtual", "anywhere", "work from home", "wfh"]):
+        return "remote"
+    if re.search(r"\b(?:fully\s+remote|100%\s+remote|remote\s*[-–—]\s*us|remote\s+us)\b", head_low):
+        return "remote"
+    return "onsite"
+
+
+def _classify_location(
+    loc_str: str,
+    preferred_locations: List[str],
+    work_modes: Optional[List[str]] = None,
+    title: str = "",
+    description: str = "",
+) -> Tuple[str, bool, bool, str]:
     low = (loc_str or "").lower()
     pref_lows = [p.lower().strip() for p in preferred_locations if p.strip()]
     wants_remote = any("remote" in p for p in pref_lows)
     pref_cities = [p for p in pref_lows if "remote" not in p]
+    # Also allow matching just the city name if user typed "Boston, MA"
+    expanded_cities: List[str] = []
+    for c in pref_cities:
+        expanded_cities.append(c)
+        if "," in c:
+            city_only = c.split(",", 1)[0].strip()
+            if len(city_only) >= 3 and city_only not in expanded_cities:
+                expanded_cities.append(city_only)
 
     has_us = any(re.search(rf"(?<![a-z]){re.escape(m)}(?![a-z])", low) for m in US_MARKERS)
     has_non_us = any(re.search(rf"(?<![a-z]){re.escape(m)}(?![a-z])", low) for m in NON_US_MARKERS)
     is_us_compatible = not (has_non_us and not has_us)
 
-    is_remote = any(tok in low for tok in ["remote", "distributed", "virtual", "anywhere"])
-    matches_city = any(c in low for c in pref_cities)
+    work_mode = _detect_work_mode(loc_str, title, description)
+    is_remote = work_mode == "remote"
+    matches_city = any(c in low for c in expanded_cities)
+
+    if work_modes:
+        modes = {m.lower().strip() for m in work_modes if m}
+        wants_remote = "remote" in modes
+        mode_allowed = work_mode in modes
+        if not mode_allowed:
+            return ("remote_us" if is_remote else ("local" if matches_city else "other")), is_us_compatible, False, work_mode
+        # For Hybrid or On-site when the user entered a target city, require that city!
+        if work_mode in ("hybrid", "onsite") and expanded_cities and not matches_city:
+            return "other", is_us_compatible, False, work_mode
 
     if matches_city:
-        return "local", is_us_compatible, True
+        return "local", is_us_compatible, True, work_mode
     if is_remote and is_us_compatible:
-        return "remote_us", True, wants_remote or not pref_cities
-    return "other", is_us_compatible, False
+        return "remote_us", True, wants_remote or not expanded_cities, work_mode
+    return "other", is_us_compatible, (not expanded_cities), work_mode
 
 
 def _job_persona(title: str) -> str:
@@ -207,13 +245,22 @@ def matches_criteria(
     custom_keywords: Optional[List[str]] = None,
     profile: Optional[Dict[str, Any]] = None,
     precision_mode: str = "strict",
+    work_modes: Optional[List[str]] = None,
 ) -> Tuple[bool, Optional[Dict[str, Any]], str]:
     """Stage 1: Precision-First Resume + Criteria Discovery.
-    Enforces Persona Guardrails so Commercial/Channel/Sales leaders aren't flooded
-    with hands-on Software/SOC/DevOps Engineer roles (and vice versa).
+    Enforces Persona Guardrails and Work Mode (Remote / Hybrid / On-site) + City filters.
     """
-    loc_bucket, is_us_compat, _ = _classify_location(job.get("location", ""), preferred_locations)
+    loc_bucket, is_us_compat, loc_ok, work_mode = _classify_location(
+        job.get("location", ""),
+        preferred_locations,
+        work_modes=work_modes,
+        title=job.get("title", ""),
+        description=job.get("description", ""),
+    )
+    job["workMode"] = work_mode
     if not include_international and not is_us_compat:
+        return False, None, loc_bucket
+    if work_modes and not loc_ok:
         return False, None, loc_bucket
 
     title = job.get("title", "")

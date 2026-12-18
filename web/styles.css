@@ -71,6 +71,10 @@ html[data-theme="dark"] {
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html {
   color-scheme: light;
   scroll-behavior: smooth;
@@ -1976,6 +1980,44 @@ code {
   .bar-row-label { grid-column: 1; grid-row: 1; }
   .bar-row-count { grid-column: 2; grid-row: 1; }
   .bar-row .stacked-bar { grid-column: 1 / -1; grid-row: 2; }
+}
+
+.work-mode-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.work-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.work-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.work-mode-pill:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.work-mode-pill input {
+  margin: 0;
+  accent-color: var(--accent);
 }
 
 /* Explainer Video CTA & Modal */

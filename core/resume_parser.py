@@ -152,16 +152,17 @@ def _extract_pdf_text(content: bytes) -> str:
     if PdfReader is not None:
         reader = PdfReader(io.BytesIO(content))
         parts: List[str] = []
-        for page in reader.pages:
+        # Cap at 20 pages to guard against abusive oversized PDFs
+        for page in reader.pages[:20]:
             txt = page.extract_text() or ""
             if txt.strip():
                 parts.append(txt)
         joined = "\n\n".join(parts).strip()
         if joined:
-            return joined
+            return joined[:150000]
     decoded = content.decode("latin-1", errors="ignore")
     chunks = re.findall(r"\(([^()]{3,})\)", decoded)
-    return "\n".join(chunks[:500]).strip()
+    return "\n".join(chunks[:500]).strip()[:150000]
 
 
 def _extract_docx_text(content: bytes) -> str:

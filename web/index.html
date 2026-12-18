@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WarmHiring — Resume-to-Network Job Matcher</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=9" />
-  <link rel="stylesheet" href="/styles.css?v=9" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=10" />
+  <link rel="stylesheet" href="/styles.css?v=10" />
 </head>
 <body>
   <!-- Sticky Navigation -->
@@ -108,29 +108,21 @@
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
                   </button>
                   <span class="info-popover" id="tip-step1" role="tooltip">
-                    <strong>What happens here:</strong> We parse your PDF, DOCX, or TXT resume in memory to extract your skills, seniority band, years of experience, and strongest tracks—then let you adjust your target role tracks and location preferences before scanning.
+                    <strong>What happens here:</strong> We validate and parse your PDF or DOCX resume strictly in memory (never saved to disk) to extract your skills, seniority band, years of experience, and strongest tracks—then let you adjust your target city, work style (Remote / Hybrid / On-site), and role tracks before scanning.
                   </span>
                 </span>
               </div>
-              <p class="intake-sub">PDF, DOCX, or plain text · Processed in memory</p>
+              <p class="intake-sub">PDF or DOCX (max 5 MB) · Checked for safety &amp; processed in memory</p>
             </div>
             <span class="status-tag" id="resume-status-tag">Waiting</span>
           </div>
 
           <div class="dropzone" id="resume-dropzone">
-            <input type="file" id="resume-file-input" accept=".pdf,.docx,.txt,.md" hidden />
+            <input type="file" id="resume-file-input" accept=".pdf,.docx" hidden />
             <div class="dropzone-icon" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
             </div>
-            <p class="dropzone-main">Drop your <strong>PDF / DOCX resume</strong> here, or <button type="button" class="text-link" id="btn-browse-resume">browse files</button></p>
-            <p class="dropzone-alt">or <button type="button" class="text-link" id="btn-toggle-paste-resume">paste resume text</button></p>
-          </div>
-
-          <div class="paste-box" id="resume-paste-box" hidden>
-            <textarea id="resume-paste-input" class="textarea" rows="5" placeholder="Paste your resume text here..."></textarea>
-            <div class="paste-actions">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-parse-pasted-resume">Extract profile from text</button>
-            </div>
+            <p class="dropzone-main">Drop your <strong>PDF or DOCX resume</strong> here, or <button type="button" class="text-link" id="btn-browse-resume">browse files</button></p>
           </div>
 
           <div class="inline-error" id="resume-error" hidden></div>
@@ -157,13 +149,31 @@
 
             <div class="criteria-row">
               <label class="mini-field">
-                <span class="sub-label">Preferred locations (comma-separated)</span>
-                <input type="text" id="criteria-locations" class="input" placeholder="San Diego, Remote US" />
+                <span class="sub-label">Target city / metro (optional)</span>
+                <input type="text" id="criteria-locations" class="input" placeholder="e.g. Boston, MA (leave blank for Remote only)" />
               </label>
               <label class="mini-field">
                 <span class="sub-label">Extra title keywords (optional)</span>
-                <input type="text" id="criteria-keywords" class="input" placeholder="e.g. HubSpot, Agentic, Growth" />
+                <input type="text" id="criteria-keywords" class="input" placeholder="e.g. Channel, Cybersecurity, SaaS" />
               </label>
+            </div>
+
+            <div class="work-mode-group">
+              <span class="sub-label">Work style</span>
+              <div class="work-mode-row">
+                <label class="work-mode-pill">
+                  <input type="checkbox" id="mode-remote" checked />
+                  <span>Remote</span>
+                </label>
+                <label class="work-mode-pill">
+                  <input type="checkbox" id="mode-hybrid" checked />
+                  <span>Hybrid</span>
+                </label>
+                <label class="work-mode-pill">
+                  <input type="checkbox" id="mode-onsite" />
+                  <span>On-site</span>
+                </label>
+              </div>
             </div>
 
             <div style="display:flex; flex-wrap:wrap; gap:12px 20px; align-items:center;">
@@ -478,6 +488,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/app.js?v=9"></script>
+  <script src="/app.js?v=10"></script>
 </body>
 </html>

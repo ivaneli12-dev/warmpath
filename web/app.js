@@ -71,10 +71,6 @@
     resumeDropzone: document.getElementById('resume-dropzone'),
     resumeFileInput: document.getElementById('resume-file-input'),
     btnBrowseResume: document.getElementById('btn-browse-resume'),
-    btnTogglePasteResume: document.getElementById('btn-toggle-paste-resume'),
-    resumePasteBox: document.getElementById('resume-paste-box'),
-    resumePasteInput: document.getElementById('resume-paste-input'),
-    btnParsePastedResume: document.getElementById('btn-parse-pasted-resume'),
     resumeError: document.getElementById('resume-error'),
     profilePreview: document.getElementById('profile-preview'),
     profName: document.getElementById('prof-name'),
@@ -83,6 +79,9 @@
     criteriaTracks: document.getElementById('criteria-tracks'),
     criteriaLocations: document.getElementById('criteria-locations'),
     criteriaKeywords: document.getElementById('criteria-keywords'),
+    modeRemote: document.getElementById('mode-remote'),
+    modeHybrid: document.getElementById('mode-hybrid'),
+    modeOnsite: document.getElementById('mode-onsite'),
     criteriaStrict: document.getElementById('criteria-strict'),
     criteriaIntl: document.getElementById('criteria-intl'),
     btnReplaceResume: document.getElementById('btn-replace-resume'),
@@ -261,7 +260,6 @@
     state.selectedTracks = new Set(profile.suggestedTracks || []);
     els.resumeError.hidden = true;
     els.resumeDropzone.hidden = true;
-    els.resumePasteBox.hidden = true;
     els.profilePreview.hidden = false;
     els.cardStep1.classList.add('is-ready');
     els.step1Badge.textContent = '✓';
@@ -285,7 +283,8 @@
       .map((s) => `<span class="skill-chip">${esc(s)}</span>`)
       .join('') || '<span class="skill-chip">Resume text extracted</span>';
 
-    els.criteriaLocations.value = (profile.preferredLocations || ['Remote US']).join(', ');
+    const citiesOnly = (profile.preferredLocations || []).filter((p) => !/remote/i.test(p));
+    els.criteriaLocations.value = citiesOnly[0] || (profile.location && !/remote|united states/i.test(profile.location) ? profile.location : '');
     renderTrackPicker();
     updateRunButton();
   }
@@ -298,39 +297,38 @@
     `).join('');
   }
 
-  async function uploadResumeFile(file) {
-    els.resumeError.hidden = true;
-    els.resumeStatusTag.textContent = 'Parsing...';
-    const fd = new FormData();
-    fd.append('file', file);
-    try {
-      const res = await fetch('/api/parse-resume', { method: 'POST', body: fd });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not parse resume');
-      applyResumeProfile(data.profile);
-      showToast(`Parsed ${file.name} (${data.profile.skills.length} skill areas detected)`);
-    } catch (err) {
-      els.resumeStatusTag.textContent = 'Error';
-      els.resumeError.textContent = err.message;
-      els.resumeError.hidden = false;
+  async function fetchJsonSafe(url, makeOptions, retries = 1) {
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      const res = await fetch(url, makeOptions());
+      const ctype = (res.headers.get('content-type') || '').toLowerCase();
+      const rawText = await res.text();
+      if (ctype.includes('application/json')) {
+        let data;
+        try { data = JSON.parse(rawText); } catch { data = {}; }
+        if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+        return data;
+      }
+      // Render Free cold-start or deploy restart returns temporary HTML 502/503 page
+      if ((res.status === 502 || res.status === 503 || res.status === 504 || rawText.trim().startsWith('<')) && attempt < retries) {
+        showToast('Server is waking up — retrying in a moment...');
+        await new Promise((r) => setTimeout(r, 2500));
+        continue;
+      }
+      throw new Error('Server is waking up or updating. Please wait ~10 seconds and try again.');
     }
   }
 
-  async function parsePastedResume() {
-    const text = els.resumePasteInput.value.trim();
-    if (!text) return;
+  async function uploadResumeFile(file) {
     els.resumeError.hidden = true;
     els.resumeStatusTag.textContent = 'Parsing...';
     try {
-      const res = await fetch('/api/parse-resume', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filename: 'pasted-resume.txt', text })
+      const data = await fetchJsonSafe('/api/parse-resume', () => {
+        const fd = new FormData();
+        fd.append('file', file);
+        return { method: 'POST', body: fd };
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not parse resume text');
       applyResumeProfile(data.profile);
-      showToast('Extracted candidate profile from pasted resume');
+      showToast(`Parsed ${file.name} (${data.profile.skills.length} skill areas detected)`);
     } catch (err) {
       els.resumeStatusTag.textContent = 'Error';
       els.resumeError.textContent = err.message;
@@ -417,12 +415,12 @@
   async function uploadCsvFile(file) {
     els.csvError.hidden = true;
     els.csvStatusTag.textContent = 'Parsing...';
-    const fd = new FormData();
-    fd.append('file', file);
     try {
-      const res = await fetch('/api/parse-linkedin', { method: 'POST', body: fd });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not parse CSV');
+      const data = await fetchJsonSafe('/api/parse-linkedin', () => {
+        const fd = new FormData();
+        fd.append('file', file);
+        return { method: 'POST', body: fd };
+      });
       applyNetworkData(data);
       showToast(`Parsed ${data.totalContacts} LinkedIn contacts across ${data.employerCompanies} employers`);
     } catch (err) {
@@ -558,7 +556,16 @@
 
     employers.sort((a, b) => (b.knownAts ? 1 : 0) - (a.knownAts ? 1 : 0) || b.warmScore - a.warmScore);
 
-    const locations = els.criteriaLocations.value.split(',').map((s) => s.trim()).filter(Boolean);
+    const rawCity = els.criteriaLocations.value.trim();
+    const locations = rawCity ? [rawCity] : [];
+    const workModes = [];
+    if (!els.modeRemote || els.modeRemote.checked) workModes.push('remote');
+    if (!els.modeHybrid || els.modeHybrid.checked) workModes.push('hybrid');
+    if (els.modeOnsite && els.modeOnsite.checked) workModes.push('onsite');
+    if (!workModes.length) {
+      showToast('Select at least one work style (Remote, Hybrid, or On-site)');
+      return;
+    }
     const customKeywords = els.criteriaKeywords.value.split(',').map((s) => s.trim()).filter(Boolean);
 
     const BATCH_SIZE = 35;
@@ -602,7 +609,8 @@
           companies: batchCompanies,
           criteria: {
             tracks: Array.from(state.selectedTracks),
-            locations: locations.length ? locations : ['Remote US'],
+            locations,
+            workModes,
             includeInternational: els.criteriaIntl.checked,
             precisionMode: els.criteriaStrict && els.criteriaStrict.checked ? 'strict' : 'broad',
             customKeywords
@@ -1289,7 +1297,9 @@
   }
 
   function csvCell(v) {
-    const s = String(v ?? '');
+    let s = String(v ?? '');
+    // Neutralize Excel formula injection (=, +, -, @, tab, CR)
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
     return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   }
 
@@ -1381,8 +1391,6 @@
     // Step 1 events
     wireDropzone(els.resumeDropzone, els.resumeFileInput, uploadResumeFile);
     els.btnBrowseResume.addEventListener('click', () => els.resumeFileInput.click());
-    els.btnTogglePasteResume.addEventListener('click', () => { els.resumePasteBox.hidden = !els.resumePasteBox.hidden; });
-    els.btnParsePastedResume.addEventListener('click', parsePastedResume);
     els.btnReplaceResume.addEventListener('click', () => {
       els.profilePreview.hidden = true;
       els.resumeDropzone.hidden = false;

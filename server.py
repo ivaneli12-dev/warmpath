@@ -27,6 +27,7 @@ from core.matcher import (
     score_job_fit,
 )
 from core.resume_parser import TRACK_DEFINITIONS, parse_resume_profile
+from core.security import UploadRateLimiter, UploadSecurityError, validate_csv_upload, validate_resume_upload
 from core.storage import create_cache
 
 ROOT_DIR = Path(__file__).resolve().parent
@@ -34,6 +35,12 @@ WEB_DIR = ROOT_DIR / "web"
 MAX_COMPANIES_PER_SCAN = int(os.getenv("MAX_COMPANIES_PER_SCAN", "60"))
 
 cache = create_cache()
+upload_limiter = UploadRateLimiter(max_requests=25, window_seconds=300)
+
+
+def _client_ip(request: web.Request) -> str:
+    xff = (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+    return xff or (request.remote or "unknown")
 
 
 async def handle_index(_request: web.Request) -> web.FileResponse:
@@ -58,8 +65,55 @@ async def handle_tracks(_request: web.Request) -> web.Response:
 
 
 async def handle_parse_resume(request: web.Request) -> web.Response:
+    retry_after = upload_limiter.check(_client_ip(request))
+    if retry_after is not None:
+        return web.json_response(
+            {"error": f"Too many uploads — please wait {retry_after}s and try again."},
+            status=429,
+        )
+
     content_type = request.content_type or ""
-    filename = "resume.txt"
+    filename = "resume.pdf"
+    raw_bytes = b""
+
+    if not content_type.startswith("multipart/"):
+        return web.json_response({"error": "Please upload a PDF or DOCX resume file."}, status=400)
+
+    reader = await request.multipart()
+    while True:
+        part = await reader.next()
+        if part is None:
+            break
+        if part.name in ("file", "resume"):
+            filename = part.filename or "resume.pdf"
+            raw_bytes = await part.read(decode=False)
+            break
+
+    try:
+        validate_resume_upload(filename, raw_bytes)
+        profile = parse_resume_profile(filename, raw_bytes)
+        if not profile.get("rawText"):
+            return web.json_response(
+                {"error": "Could not extract text from that file (it may be a scanned image PDF). Please export a text-selectable PDF or DOCX."},
+                status=422,
+            )
+        return web.json_response({"profile": profile})
+    except UploadSecurityError as exc:
+        return web.json_response({"error": str(exc)}, status=400)
+    except Exception as exc:
+        return web.json_response({"error": f"Resume parse error: {exc}"}, status=400)
+
+
+async def handle_parse_linkedin(request: web.Request) -> web.Response:
+    retry_after = upload_limiter.check(_client_ip(request))
+    if retry_after is not None:
+        return web.json_response(
+            {"error": f"Too many uploads — please wait {retry_after}s and try again."},
+            status=429,
+        )
+
+    content_type = request.content_type or ""
+    filename = "Connections.csv"
     raw_bytes = b""
 
     if content_type.startswith("multipart/"):
@@ -68,57 +122,24 @@ async def handle_parse_resume(request: web.Request) -> web.Response:
             part = await reader.next()
             if part is None:
                 break
-            if part.name in ("file", "resume"):
-                filename = part.filename or "resume.pdf"
+            if part.name in ("file", "csv", "connections"):
+                filename = part.filename or "Connections.csv"
                 raw_bytes = await part.read(decode=False)
                 break
     else:
         payload = await request.json()
-        filename = payload.get("filename") or "resume.txt"
         raw_bytes = (payload.get("text") or "").encode("utf-8")
 
-    if not raw_bytes or len(raw_bytes) < 20:
-        return web.json_response({"error": "Please upload a non-empty PDF, DOCX, or TXT resume."}, status=400)
-
     try:
-        profile = parse_resume_profile(filename, raw_bytes)
-        if not profile.get("rawText"):
-            return web.json_response(
-                {"error": "Could not extract text from that file (it may be a scanned image PDF). Try pasting your resume text instead."},
-                status=422,
-            )
-        return web.json_response({"profile": profile})
-    except Exception as exc:
-        return web.json_response({"error": f"Resume parse error: {exc}"}, status=400)
-
-
-async def handle_parse_linkedin(request: web.Request) -> web.Response:
-    content_type = request.content_type or ""
-    raw_text = ""
-
-    if content_type.startswith("multipart/"):
-        reader = await request.multipart()
-        while True:
-            part = await reader.next()
-            if part is None:
-                break
-            if part.name in ("file", "csv", "connections"):
-                data = await part.read(decode=False)
-                raw_text = data.decode("utf-8", errors="replace")
-                break
-    else:
-        payload = await request.json()
-        raw_text = payload.get("text") or ""
-
-    if not raw_text.strip():
-        return web.json_response({"error": "Please upload or paste a LinkedIn Connections CSV/TSV file."}, status=400)
-
-    try:
+        validate_csv_upload(filename, raw_bytes)
+        raw_text = raw_bytes.decode("utf-8-sig", errors="replace")
         parsed = parse_linkedin_csv(raw_text)
         # Annotate each company with known ATS badge so the company picker can highlight instant-scan targets
         for comp in parsed["companies"]:
             comp["knownAts"] = has_known_ats(comp["companyKey"])
         return web.json_response(parsed)
+    except UploadSecurityError as exc:
+        return web.json_response({"error": str(exc)}, status=400)
     except Exception as exc:
         return web.json_response({"error": f"CSV parse error: {exc}"}, status=400)
 
@@ -159,7 +180,8 @@ async def handle_scan_stream(request: web.Request) -> web.StreamResponse:
     agency_companies = [c for c in companies if c.get("isAgency")]
 
     selected_tracks = criteria["tracks"] if "tracks" in criteria else (profile.get("suggestedTracks") or [])
-    preferred_locations = criteria.get("locations") or profile.get("preferredLocations") or ["Remote US"]
+    preferred_locations = criteria.get("locations") if "locations" in criteria else (profile.get("preferredLocations") or [])
+    work_modes = criteria.get("workModes") or ["remote", "hybrid", "onsite"]
     include_intl = bool(criteria.get("includeInternational", False))
     precision_mode = criteria.get("precisionMode") or "strict"
     custom_keywords = criteria.get("customKeywords") or []
@@ -225,6 +247,7 @@ async def handle_scan_stream(request: web.Request) -> web.StreamResponse:
                     custom_keywords=custom_keywords,
                     profile=profile,
                     precision_mode=precision_mode,
+                    work_modes=work_modes,
                 )
                 if not is_match:
                     continue
@@ -243,6 +266,7 @@ async def handle_scan_stream(request: web.Request) -> web.StreamResponse:
                     "url": raw_job["url"],
                     "location": raw_job["location"],
                     "locationBucket": loc_bucket,
+                    "workMode": raw_job.get("workMode", "onsite"),
                     "department": raw_job.get("department", ""),
                     "atsType": raw_job.get("atsType", ats.get("atsType")),
                     "companyKey": comp["companyKey"],
@@ -413,6 +437,9 @@ async def no_cache_static_middleware(request: web.Request, handler):
     resp = await handler(request)
     if request.path in ("/", "/index.html", "/app.js", "/styles.css", "/favicon.svg"):
         resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "SAMEORIGIN"
+    resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     return resp
 
 

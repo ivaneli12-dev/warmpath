@@ -3816,8 +3816,10 @@ code {
   body {
     overflow-x: clip;
   }
-  .nav-videos-btn span {
-    display: none;
+  .nav-videos-btn {
+    padding: 0 10px;
+    font-size: 12px;
+    gap: 5px;
   }
   .launch-bar {
     padding: 14px 16px;

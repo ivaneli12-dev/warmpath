@@ -39,6 +39,7 @@
     companySearch: '',
     scanResult: null,
     viewMode: 'jobs', // 'jobs' | 'contacts'
+    mobileTab: 'jobs', // 'jobs' | 'insights' | 'contacts'
     fitTab: 'all', // 'all' | 'strong' | 'stretch' | 'low'
     filterTrack: null,
     filterCompany: null,
@@ -181,6 +182,17 @@
 
     // Dashboard
     resultsDashboard: document.getElementById('results-dashboard'),
+    mobileDashTabs: document.getElementById('mobile-dash-tabs'),
+    mobileTabJobsCount: document.getElementById('mobile-tab-jobs-count'),
+    mobileTabContactsCount: document.getElementById('mobile-tab-contacts-count'),
+    mobileSummaryMetrics: document.getElementById('mobile-summary-metrics'),
+    btnMobileNewScan: document.getElementById('btn-mobile-new-scan'),
+    explorerFilterRow: document.getElementById('explorer-filter-row'),
+    mobileFilterBackdrop: document.getElementById('mobile-filter-backdrop'),
+    btnMobileFilters: document.getElementById('btn-mobile-filters'),
+    mobileFilterBtnLabel: document.getElementById('mobile-filter-btn-label'),
+    btnMobileFilterDone: document.getElementById('btn-mobile-filter-done'),
+    btnMobileFilterClear: document.getElementById('btn-mobile-filter-clear'),
     funnelCandidateBadge: document.getElementById('funnel-candidate-badge'),
     funnelGrid: document.getElementById('funnel-grid'),
     funnelBarCard: document.getElementById('funnel-bar-card'),
@@ -1002,6 +1014,7 @@
     const merged = mergeBatchResults(saved.completedBatches);
     state.scanResult = merged;
     resetExplorerFilters();
+    setMobileTab('jobs', false);
     if (saved.criteria?.precisionMode === 'strict' && merged.funnel.strongFitRoles > 0) {
       state.fitTab = 'strong';
     }
@@ -1407,6 +1420,7 @@
     const merged = mergeBatchResults(completedBatches);
     state.scanResult = merged;
     resetExplorerFilters();
+    setMobileTab('jobs', false);
     if (els.criteriaStrict && els.criteriaStrict.checked && merged.funnel.strongFitRoles > 0) {
       state.fitTab = 'strong';
     }
@@ -1517,10 +1531,84 @@
     }
   }
 
+  function isMobileViewport() {
+    return window.matchMedia('(max-width: 768px)').matches;
+  }
+
+  function setMobileTab(tab, shouldScroll = true) {
+    const next = ['jobs', 'insights', 'contacts'].includes(tab) ? tab : 'jobs';
+    state.mobileTab = next;
+    if (els.resultsDashboard) {
+      els.resultsDashboard.dataset.mobileTab = next;
+    }
+    if (els.mobileDashTabs) {
+      els.mobileDashTabs.querySelectorAll('[data-mobile-tab-btn]').forEach((btn) => {
+        const active = btn.dataset.mobileTabBtn === next;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', String(active));
+      });
+    }
+    if (next === 'jobs') state.viewMode = 'jobs';
+    else if (next === 'contacts') state.viewMode = 'contacts';
+    closeMobileFilters();
+    if (state.scanResult) {
+      renderExplorerControls();
+      renderExplorerContent();
+    }
+    if (shouldScroll) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  function openMobileFilters() {
+    if (!els.explorerFilterRow) return;
+    els.explorerFilterRow.classList.add('is-mobile-open');
+    if (els.mobileFilterBackdrop) els.mobileFilterBackdrop.hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeMobileFilters() {
+    if (!els.explorerFilterRow) return;
+    els.explorerFilterRow.classList.remove('is-mobile-open');
+    if (els.mobileFilterBackdrop) els.mobileFilterBackdrop.hidden = true;
+    document.body.style.overflow = '';
+  }
+
+  function renderMobileChrome() {
+    if (!state.scanResult) return;
+    const f = state.scanResult.funnel;
+    if (els.mobileTabJobsCount) {
+      els.mobileTabJobsCount.textContent = f.criteriaMatchedRoles;
+    }
+    if (els.mobileTabContactsCount) {
+      els.mobileTabContactsCount.textContent = (state.scanResult.contacts || []).length;
+    }
+    if (els.mobileSummaryMetrics) {
+      els.mobileSummaryMetrics.innerHTML =
+        `<span class="ms-strong">${f.strongFitRoles} Strong</span>` +
+        `<span>·</span>` +
+        `<span class="ms-stretch">${f.stretchFitRoles} Stretch</span>` +
+        `<span>·</span>` +
+        `<span class="ms-rate">${f.qualificationRatePct}% match</span>`;
+    }
+    const activeCount =
+      state.filterWarmPaths.size +
+      state.filterLocations.size +
+      state.filterStatuses.size +
+      (state.hidePassed ? 1 : 0);
+    if (els.btnMobileFilters) {
+      els.btnMobileFilters.classList.toggle('has-active', activeCount > 0);
+    }
+    if (els.mobileFilterBtnLabel) {
+      els.mobileFilterBtnLabel.textContent = activeCount > 0 ? `Filters · ${activeCount}` : 'Filters';
+    }
+  }
+
   // Dashboard Rendering
   function renderDashboard() {
     if (!state.scanResult) return;
     renderDashboardActionBar();
+    renderMobileChrome();
     updateNavContacted();
     renderFunnel();
     renderCharts();
@@ -1722,6 +1810,7 @@
     if (state.filterCompany) chips.push(`<button type="button" class="active-chip" data-clear-company>Company: ${esc(state.filterCompany)} ×</button>`);
     els.activeChips.innerHTML = chips.join('');
     els.activeChips.hidden = chips.length === 0;
+    renderMobileChrome();
   }
 
   function getFilteredJobs() {
@@ -1785,6 +1874,11 @@
       if (!jobs.length) {
         els.jobsList.hidden = true;
         els.explorerEmpty.hidden = false;
+        const emptyTitle = els.explorerEmpty.querySelector('.empty-title');
+        const emptySub = els.explorerEmpty.querySelector('.empty-sub');
+        if (emptyTitle) emptyTitle.textContent = 'No roles match your current filters.';
+        if (emptySub) emptySub.textContent = 'Try clearing a filter pill or broadening your search query.';
+        if (els.btnEmptyReset) els.btnEmptyReset.hidden = false;
         return;
       }
       els.explorerEmpty.hidden = true;
@@ -1947,6 +2041,18 @@
       if (!contacts.length) {
         els.contactsList.hidden = true;
         els.explorerEmpty.hidden = false;
+        const totalContacts = (state.scanResult.contacts || []).length;
+        const emptyTitle = els.explorerEmpty.querySelector('.empty-title');
+        const emptySub = els.explorerEmpty.querySelector('.empty-sub');
+        if (totalContacts === 0) {
+          if (emptyTitle) emptyTitle.textContent = 'No Contacts CSV uploaded for this scan.';
+          if (emptySub) emptySub.textContent = 'Switch to Jobs and tap "See my 1st-degree" on any role — or start a new scan with your LinkedIn/Google/Apple contacts.';
+          if (els.btnEmptyReset) els.btnEmptyReset.hidden = true;
+        } else {
+          if (emptyTitle) emptyTitle.textContent = 'No contacts match your current filters.';
+          if (emptySub) emptySub.textContent = 'Try clearing a filter pill or broadening your search query.';
+          if (els.btnEmptyReset) els.btnEmptyReset.hidden = false;
+        }
         return;
       }
       els.explorerEmpty.hidden = true;
@@ -2399,6 +2505,32 @@
       updateRunButton();
     });
 
+    // Mobile Dashboard Tabs & Filter Sheet
+    if (els.mobileDashTabs) {
+      els.mobileDashTabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-mobile-tab-btn]');
+        if (!btn) return;
+        setMobileTab(btn.dataset.mobileTabBtn, true);
+      });
+    }
+    if (els.btnMobileNewScan) {
+      els.btnMobileNewScan.addEventListener('click', () => {
+        els.setupWorkspace.hidden = false;
+        renderResumeBanner();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
+    if (els.btnMobileFilters) els.btnMobileFilters.addEventListener('click', openMobileFilters);
+    if (els.btnMobileFilterDone) els.btnMobileFilterDone.addEventListener('click', closeMobileFilters);
+    if (els.mobileFilterBackdrop) els.mobileFilterBackdrop.addEventListener('click', closeMobileFilters);
+    if (els.btnMobileFilterClear) {
+      els.btnMobileFilterClear.addEventListener('click', () => {
+        resetExplorerFilters();
+        renderDashboard();
+        closeMobileFilters();
+      });
+    }
+
     // Dashboard interactions
     els.funnelGrid.addEventListener('click', (e) => {
       const card = e.target.closest('[data-funnel-action]');
@@ -2412,7 +2544,11 @@
         state.filterWarmPaths.add('recruiter');
       }
       renderDashboard();
-      document.getElementById('explorer-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (isMobileViewport()) {
+        setMobileTab('jobs', true);
+      } else {
+        document.getElementById('explorer-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     });
 
     els.trackChartList.addEventListener('click', (e) => {
@@ -2421,6 +2557,10 @@
       const label = btn.dataset.chartTrack;
       state.filterTrack = state.filterTrack === label ? null : label;
       renderDashboard();
+      if (isMobileViewport() && state.filterTrack) {
+        setMobileTab('jobs', true);
+        showToast(`Filtered jobs to ${state.filterTrack}`);
+      }
     });
 
     els.companyChartList.addEventListener('click', (e) => {
@@ -2429,10 +2569,24 @@
       const name = btn.dataset.chartCompany;
       state.filterCompany = state.filterCompany === name ? null : name;
       renderDashboard();
+      if (isMobileViewport() && state.filterCompany) {
+        setMobileTab('jobs', true);
+        showToast(`Filtered jobs to ${state.filterCompany}`);
+      }
     });
 
-    els.btnModeJobs.addEventListener('click', () => { state.viewMode = 'jobs'; renderDashboard(); });
-    els.btnModeContacts.addEventListener('click', () => { state.viewMode = 'contacts'; renderDashboard(); });
+    els.btnModeJobs.addEventListener('click', () => {
+      state.viewMode = 'jobs';
+      state.mobileTab = 'jobs';
+      if (els.resultsDashboard) els.resultsDashboard.dataset.mobileTab = 'jobs';
+      renderDashboard();
+    });
+    els.btnModeContacts.addEventListener('click', () => {
+      state.viewMode = 'contacts';
+      state.mobileTab = 'contacts';
+      if (els.resultsDashboard) els.resultsDashboard.dataset.mobileTab = 'contacts';
+      renderDashboard();
+    });
 
     els.fitTabs.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-fit-tab]');
@@ -2661,6 +2815,7 @@
       if (e.key === 'Escape') {
         closeVideoModal();
         closePrivacyModal();
+        closeMobileFilters();
         els.exportDropdown.classList.remove('open');
         document.querySelectorAll('.info-tip.is-open').forEach((el) => el.classList.remove('is-open'));
       } else if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) && !els.resultsDashboard.hidden) {

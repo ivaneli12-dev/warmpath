@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WarmHiring — Resume-to-Network Job Matcher</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20" />
-  <link rel="stylesheet" href="/styles.css?v=20" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=21" />
+  <link rel="stylesheet" href="/styles.css?v=21" />
 </head>
 <body>
   <!-- Sticky Navigation -->
@@ -419,7 +419,28 @@
     </section>
 
     <!-- Results Dashboard -->
-    <div class="results-dashboard" id="results-dashboard" hidden>
+    <div class="results-dashboard" id="results-dashboard" data-mobile-tab="jobs" hidden>
+      <!-- Mobile-Only Sticky App Tab Bar (Hidden on Desktop > 768px) -->
+      <nav class="mobile-dash-tabs" id="mobile-dash-tabs" role="tablist" aria-label="Dashboard sections">
+        <button type="button" class="mobile-dash-tab active" data-mobile-tab-btn="jobs" role="tab" aria-selected="true">
+          <span>Jobs</span>
+          <span class="mobile-tab-badge" id="mobile-tab-jobs-count">0</span>
+        </button>
+        <button type="button" class="mobile-dash-tab" data-mobile-tab-btn="insights" role="tab" aria-selected="false">
+          <span>Insights</span>
+        </button>
+        <button type="button" class="mobile-dash-tab" data-mobile-tab-btn="contacts" role="tab" aria-selected="false">
+          <span>Contacts</span>
+          <span class="mobile-tab-badge" id="mobile-tab-contacts-count">0</span>
+        </button>
+      </nav>
+
+      <!-- Mobile-Only Compact 1-Line Match Summary (Hidden on Desktop > 768px) -->
+      <div class="mobile-summary-strip" id="mobile-summary-strip">
+        <div class="mobile-summary-metrics" id="mobile-summary-metrics"></div>
+        <button type="button" class="btn btn-xs btn-outline" id="btn-mobile-new-scan">New scan</button>
+      </div>
+
       <!-- Top Resume / New Scan Action Bar -->
       <div class="dash-action-bar" id="dash-action-bar">
         <div class="dash-action-copy">
@@ -439,7 +460,7 @@
       </div>
 
       <!-- Qualification Funnel Hero -->
-      <section class="dash-section" aria-labelledby="funnel-heading">
+      <section class="dash-section" id="dash-funnel-section" aria-labelledby="funnel-heading">
         <div class="section-head">
           <div class="title-with-info">
             <h2 class="section-title" id="funnel-heading">Criteria-matched vs. Resume-qualified funnel</h2>
@@ -460,7 +481,7 @@
       </section>
 
       <!-- Dual Interactive Analytics Charts -->
-      <section class="dash-section" aria-labelledby="analytics-heading">
+      <section class="dash-section" id="dash-analytics-section" aria-labelledby="analytics-heading">
         <div class="section-head">
           <div class="title-with-info">
             <h2 class="section-title" id="analytics-heading">Qualification breakdown by track &amp; company</h2>
@@ -525,7 +546,15 @@
 
         <!-- Filter Pills + Search -->
         <div class="filter-bar">
-          <div class="filter-row">
+          <div class="mobile-filter-backdrop" id="mobile-filter-backdrop" hidden></div>
+          <div class="filter-row" id="explorer-filter-row">
+            <div class="mobile-filter-head">
+              <strong>Filter results</strong>
+              <div class="mobile-filter-head-actions">
+                <button type="button" class="btn btn-xs btn-ghost" id="btn-mobile-filter-clear">Clear all</button>
+                <button type="button" class="btn btn-xs btn-primary" id="btn-mobile-filter-done">Done</button>
+              </div>
+            </div>
             <div class="filter-group">
               <span class="filter-label">Warm path</span>
               <div class="pill-row" id="warm-path-pills"></div>
@@ -546,6 +575,10 @@
               <input type="search" id="explorer-search" class="input search-input" placeholder="Search job title, company, skill, or contact name... (press /)" />
             </div>
             <div class="search-actions">
+              <button type="button" class="btn btn-outline btn-sm mobile-filter-trigger" id="btn-mobile-filters">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                <span id="mobile-filter-btn-label">Filters</span>
+              </button>
               <select id="explorer-sort" class="select">
                 <option value="fit">Sort: Highest fit score</option>
                 <option value="known">Sort: Personally know first</option>
@@ -683,7 +716,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/app.js?v=20"></script>
+  <script src="/app.js?v=21"></script>
   <script data-goatcounter="https://warmhiring.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>

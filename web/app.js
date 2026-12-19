@@ -68,15 +68,15 @@
       category: 'getting_started',
       kicker: '4 · Step 2',
       title: 'Upload People You Actually Know',
-      sub: 'Why real friends & former coworkers beat 1,000 random LinkedIn connections.',
-      duration: '0:46',
-      src: '/warmhiring-guide-contacts.mp4?v=23',
-      poster: '/warmhiring-guide-contacts-poster.jpg?v=23',
+      sub: 'Why real friends beat random connections — plus combining multiple files in one scan.',
+      duration: '0:50',
+      src: '/warmhiring-guide-contacts.mp4?v=26',
+      poster: '/warmhiring-guide-contacts-poster.jpg?v=26',
       eventName: 'video-guide-contacts',
       steps: [
         '1. Click "Upload Contacts" in Step 2',
-        '2. Drop your Apple (.vcf), Google/Android, Outlook (.csv), or existing LinkedIn CSV',
-        '3. Switch to "Export Contacts (4)" below for 30-second step-by-step export guides'
+        '2. Drop one or multiple files together (Apple .vcf, Google/Android, Outlook .csv, or LinkedIn CSV) — WarmHiring auto-merges & deduplicates them',
+        '3. Watch the 30-second step-by-step export guides right below if you need help exporting'
       ]
     },
     {
@@ -101,9 +101,9 @@
       kicker: '6 · Step 3',
       title: 'Turn Matches Into Warm Intros',
       sub: 'Flag people you know, copy your 300-char note, and send manually in LinkedIn.',
-      duration: '0:36',
-      src: '/warmhiring-guide-intros.mp4?v=24',
-      poster: '/warmhiring-guide-intros-poster.jpg?v=24',
+      duration: '0:45',
+      src: '/warmhiring-guide-intros.mp4?v=26',
+      poster: '/warmhiring-guide-intros-poster.jpg?v=26',
       eventName: 'video-guide-intros',
       steps: [
         '1. Check "★ Know personally" next to contacts who would vouch for you',
@@ -117,9 +117,9 @@
       kicker: 'iPhone & Mac',
       title: 'Apple Contacts',
       sub: 'Export a privacy-filtered .vcf in 10 seconds (Name, Company & Email only).',
-      duration: '0:32',
-      src: '/warmhiring-export-apple.mp4?v=24',
-      poster: '/warmhiring-export-apple-poster.jpg?v=24',
+      duration: '0:46',
+      src: '/warmhiring-export-apple.mp4?v=26',
+      poster: '/warmhiring-export-apple-poster.jpg?v=26',
       eventName: 'video-export-apple',
       steps: [
         'iPhone: Contacts → Lists → press & hold the list you want (e.g. All Contacts, All iCloud, or custom list) → Export',

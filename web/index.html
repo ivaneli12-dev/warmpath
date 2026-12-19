@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WarmHiring — Resume-to-Network Job Matcher</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=26" />
-  <link rel="stylesheet" href="/styles.css?v=26" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=27" />
+  <link rel="stylesheet" href="/styles.css?v=27" />
 </head>
 <body>
   <!-- Sticky Navigation -->
@@ -33,10 +33,10 @@
       </div>
 
       <div class="nav-right">
-        <button type="button" class="btn btn-outline btn-sm nav-videos-btn" id="btn-open-video-guides-nav" title="Watch quick WarmHiring video guides">
+        <a href="/videos" class="btn btn-outline btn-sm nav-videos-btn" id="btn-open-video-guides-nav" data-videos-page-link title="Watch quick WarmHiring video guides">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
           <span>Video Guides</span>
-        </button>
+        </a>
         <span class="progress-badge" id="nav-outreach-badge" hidden>0 contacted</span>
         <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-setup" hidden>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
@@ -327,14 +327,14 @@
 
             <div class="export-guides-bar" role="region" aria-label="How to export contacts videos">
               <span class="export-guides-label">Need help exporting?</span>
-              <button type="button" class="export-guide-pill" data-open-video="export-apple">▶ Apple / iPhone (32s)</button>
+              <button type="button" class="export-guide-pill" data-open-video="export-apple">▶ Apple / iPhone (46s)</button>
               <button type="button" class="export-guide-pill" data-open-video="export-google">▶ Google / Android (32s)</button>
               <button type="button" class="export-guide-pill" data-open-video="export-outlook">▶ Outlook (24s)</button>
               <button type="button" class="export-guide-pill" data-open-video="export-linkedin">▶ LinkedIn (37s)</button>
             </div>
 
             <div class="contacts-help-box">
-              <div><strong>Best results — upload people you actually know:</strong> Uploading friends, family, and former colleagues from <strong>Apple iPhone/Mac Contacts (<code>.vcf</code>)</strong>, <strong>Google Contacts</strong>, <strong>Outlook</strong>, or an existing <strong>LinkedIn CSV</strong> unlocks the strongest warm referrals. <button type="button" class="text-link inline-video-link" data-open-video="guide-contacts">▶ Why real contacts win (45s)</button></div>
+              <div><strong>Best results — upload people you actually know:</strong> Uploading friends, family, and former colleagues from <strong>Apple iPhone/Mac Contacts (<code>.vcf</code>)</strong>, <strong>Google Contacts</strong>, <strong>Outlook</strong>, or an existing <strong>LinkedIn CSV</strong> unlocks the strongest warm referrals. <button type="button" class="text-link inline-video-link" data-open-video="guide-contacts">▶ Why real contacts win (50s)</button></div>
               <div><strong>LinkedIn export tip:</strong> In LinkedIn (<em>Settings → Data Privacy → Get a copy of your data</em>), select <strong>"Download larger data archive"</strong> — that's the option that includes <code>Connections.csv</code> and <code>Skills.csv</code>. <em>(Note: As of Dec 20, 2026, new LinkedIn downloads no longer include connections' company or title.)</em></div>
               <div><strong>Google / Outlook / Apple Contacts:</strong> WarmHiring matches contacts using their <strong>Company</strong> field or <strong>corporate work email</strong> (<code>name@company.com</code>). Contacts with only personal emails (Gmail/Yahoo/iCloud) and no Company field can't be auto-matched.</div>
             </div>
@@ -424,18 +424,18 @@
         </button>
       </div>
 
-      <!-- New Here? Quick Videos Homepage Strip (All 10 Videos Openly Organized in 2 Clean Sections) -->
-      <div class="quick-videos-strip" id="quick-videos-strip" role="region" aria-labelledby="quick-videos-heading">
-        <div class="quick-videos-head">
+      <!-- Slim 2-Video Essentials Bar + Dedicated Video Guides Page Link -->
+      <div class="trust-videos-bar" id="quick-videos-strip" role="region" aria-labelledby="quick-videos-heading">
+        <div class="trust-videos-head">
           <div>
-            <h2 class="quick-videos-title" id="quick-videos-heading">New here? Watch our quick videos</h2>
-            <p class="quick-videos-sub">Short 25–60 second clips covering how WarmHiring works, privacy, and step-by-step contact exports.</p>
+            <h2 class="trust-videos-title" id="quick-videos-heading">New here? Start with 2 quick videos</h2>
+            <p class="trust-videos-sub">See how WarmHiring works and how we protect your privacy—or browse all 10 step-by-step guides.</p>
           </div>
+          <a href="/videos" class="btn btn-outline btn-sm trust-videos-all-btn" data-videos-page-link>
+            <span>Browse all 10 Video Guides →</span>
+          </a>
         </div>
-        <div class="qv-section-label">Getting Started</div>
-        <div class="quick-videos-grid qv-grid-3" id="quick-videos-grid"></div>
-        <div class="qv-section-label qv-section-label-second">How to Export Your Contacts</div>
-        <div class="quick-videos-grid qv-grid-4" id="quick-videos-export-grid"></div>
+        <div class="trust-videos-grid" id="quick-videos-grid"></div>
       </div>
     </section>
 
@@ -679,6 +679,8 @@
     <footer class="site-footer">
       <span>WarmHiring · Built solely to help job seekers get hired through real relationships.</span>
       <span class="footer-links">
+        <a href="/videos" class="text-link" data-videos-page-link>Video Guides</a>
+        <span aria-hidden="true">·</span>
         <button type="button" class="text-link" id="btn-open-privacy-footer">Privacy &amp; Data Promise</button>
         <span aria-hidden="true">·</span>
         <button type="button" class="text-link" id="btn-clear-local-footer">Clear my browser data</button>
@@ -770,7 +772,8 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/app.js?v=26"></script>
+  <script src="/videos-data.js?v=27"></script>
+  <script src="/app.js?v=27"></script>
   <script data-goatcounter="https://warmhiring.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>

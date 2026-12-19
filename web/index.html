@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WarmHiring — Resume-to-Network Job Matcher</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=19" />
-  <link rel="stylesheet" href="/styles.css?v=19" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20" />
+  <link rel="stylesheet" href="/styles.css?v=20" />
 </head>
 <body>
   <!-- Sticky Navigation -->
@@ -641,9 +641,10 @@
         </div>
         <div class="privacy-qa">
           <h4>4. What <em>is</em> stored temporarily?</h4>
-          <p>Two strictly non-personal things:<br>
+          <p>Three strictly non-personal things:<br>
             • <strong>Public company job boards (12 hours):</strong> Public job listings (like CrowdStrike's or Salesforce's public careers board) are cached on the server for 12 hours so scans run fast—never your name, resume, or contacts.<br>
-            • <strong>Your profile preferences, checkboxes, notes &amp; scan resume progress (your browser only):</strong> Your parsed resume preferences, <em>"Know personally"</em> checkboxes, outreach statuses (including Passed roles), and completed scan waves are saved strictly inside your own browser (<code>localStorage</code>) on your device—never sent to or stored on our server, and wiped anytime via <em>Clear all my local browser data</em>.
+            • <strong>Your profile preferences, checkboxes, notes &amp; scan resume progress (your browser only):</strong> Your parsed resume preferences, <em>"Know personally"</em> checkboxes, outreach statuses (including Passed roles), and completed scan waves are saved strictly inside your own browser (<code>localStorage</code>) on your device—never sent to or stored on our server, and wiped anytime via <em>Clear all my local browser data</em>.<br>
+            • <strong>Cookie-free aggregate counts (GoatCounter):</strong> Anonymous page views and feature counts (such as how many scans were run) with zero cookies, zero cross-site tracking, and zero personal info.
           </p>
         </div>
         <div class="privacy-qa">
@@ -682,6 +683,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/app.js?v=19"></script>
+  <script src="/app.js?v=20"></script>
+  <script data-goatcounter="https://warmhiring.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>

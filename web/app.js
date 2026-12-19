@@ -241,6 +241,21 @@
     toastTimer = setTimeout(() => { els.toast.hidden = true; }, 2500);
   }
 
+  // Cookie-free, zero-PII anonymous funnel events via GoatCounter
+  function trackEvent(path, title) {
+    try {
+      if (window.goatcounter && typeof window.goatcounter.count === 'function') {
+        window.goatcounter.count({
+          path: `event/${path}`,
+          title: title || path,
+          event: true
+        });
+      }
+    } catch {
+      // Ignore if blocked by adblocker or offline
+    }
+  }
+
   async function copyText(str) {
     try {
       await navigator.clipboard.writeText(str);
@@ -494,6 +509,7 @@
       renderSkillPicker();
       renderSuggestedSkills();
       saveProfilePrefs();
+      trackEvent('skills-csv-imported', 'LinkedIn Skills CSV Imported');
       showToast(`Imported ${added} new skills from ${file.name} (strictly in your browser)`);
     } catch {
       showToast('Could not read Skills CSV file');
@@ -539,6 +555,7 @@
         return { method: 'POST', body: fd };
       });
       applyResumeProfile(data.profile);
+      trackEvent('resume-uploaded', 'Resume Uploaded');
       showToast(`Parsed ${file.name} (${data.profile.skills.length} skill areas detected)`);
     } catch (err) {
       els.resumeStatusTag.textContent = 'Error';
@@ -836,6 +853,7 @@
         return;
       }
       applyNetworkData(data);
+      trackEvent(`contacts-uploaded-${data.sourceFormat || 'csv'}`, `Contacts Uploaded (${data.sourceFormat || 'csv'})`);
       showToast(`Parsed ${data.totalContacts} contacts across ${data.employerCompanies} employers`);
     } catch (err) {
       els.csvStatusTag.textContent = 'Error';
@@ -860,6 +878,7 @@
         return;
       }
       applyNetworkData(data);
+      trackEvent(`contacts-uploaded-${data.sourceFormat || 'csv'}`, `Contacts Uploaded (${data.sourceFormat || 'csv'})`);
       showToast(`Parsed ${data.totalContacts} contacts across ${data.employerCompanies} employers`);
     } catch (err) {
       els.csvStatusTag.textContent = 'Error';
@@ -1226,6 +1245,8 @@
 
     scanStoppedEarly = false;
     isScanning = true;
+    const scanSrc = resumeData ? 'resume' : (state.network?.sourceFormat || state.step2Tab || 'packs');
+    trackEvent(`scan-started-${scanSrc}`, `Live Scan Started (${scanSrc})`);
     const checkedCompanyKeys = new Set();
     let currentWaveJobs = [];
     let currentWaveSummaries = [];
@@ -1396,6 +1417,7 @@
     els.navOutreachBadge.hidden = false;
     renderDashboard();
     renderResumeBanner();
+    trackEvent(scanStoppedEarly ? 'scan-stopped-early' : 'scan-completed', scanStoppedEarly ? 'Scan Stopped Early' : 'Scan Completed');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     showToast(
       scanStoppedEarly
@@ -1416,6 +1438,7 @@
   }
 
   async function runDemoScan() {
+    trackEvent('demo-scan', 'Sample Demo Scan Clicked');
     els.btnLoadDemo.disabled = true;
     try {
       const res = await fetch('/api/demo-inputs');
@@ -2066,6 +2089,7 @@
       ].map(csvCell).join(','));
     }
     downloadFile('warmhiring-qualified-jobs.csv', lines.join('\n'), 'text/csv;charset=utf-8');
+    trackEvent('export-csv', 'Exported Qualified Jobs CSV');
     showToast(`Exported ${jobs.length} roles to CSV`);
   }
 
@@ -2510,12 +2534,19 @@
         return;
       }
 
+      const liBtn = e.target.closest('.li-lookup-btn, .li-verify-link');
+      if (liBtn) {
+        trackEvent('linkedin-1st-deg-clicked', 'LinkedIn 1st-Degree Lookup Clicked');
+        return;
+      }
+
       const copyBtn = e.target.closest('[data-copy-key]');
       if (copyBtn) {
         const keySpec = copyBtn.dataset.copyKey;
         const ta = exp.querySelector(`[data-draft-edit="${CSS.escape(keySpec)}"]`);
         if (ta) {
           await copyText(ta.value);
+          trackEvent('outreach-copied', 'Outreach Draft Copied');
           copyBtn.classList.add('btn-copied');
           copyBtn.textContent = '✓ Copied';
           setTimeout(() => { copyBtn.classList.remove('btn-copied'); copyBtn.textContent = 'Copy'; }, 1600);
@@ -2530,6 +2561,7 @@
         const ta = exp.querySelector(`[data-draft-edit="${CSS.escape(keySpec)}"]`);
         if (ta) await copyText(ta.value);
         saveEdit(itemId, { status: 'sent' });
+        trackEvent('outreach-copied-sent', 'Outreach Draft Copied + Marked Sent');
         renderExplorerContent();
         showToast('Copied outreach draft & marked Sent');
       }
@@ -2570,6 +2602,7 @@
 
     function openVideoModal() {
       if (!els.videoModal || !els.explainerVideo) return;
+      trackEvent('video-explainer', 'Explainer Video Opened');
       els.videoModal.hidden = false;
       els.explainerVideo.currentTime = 0;
       els.explainerVideo.play().catch(() => {});
@@ -2587,6 +2620,7 @@
 
     function openPrivacyModal(autoPlay = false) {
       if (!els.privacyModal) return;
+      trackEvent(autoPlay ? 'video-privacy' : 'privacy-modal-opened', autoPlay ? 'Privacy Video Opened' : 'Privacy Promise Modal Opened');
       els.privacyModal.hidden = false;
       if (autoPlay && els.privacyVideo) {
         els.privacyVideo.currentTime = 0;

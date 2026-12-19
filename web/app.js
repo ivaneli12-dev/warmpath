@@ -256,6 +256,17 @@
       .replace(/'/g, '&#39;');
   }
 
+  function safeHttpUrl(raw) {
+    const text = String(raw || '').trim();
+    if (!text) return '';
+    try {
+      const parsed = new URL(text);
+      return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '';
+    } catch {
+      return '';
+    }
+  }
+
   let toastTimer = null;
   function showToast(msg) {
     els.toast.textContent = msg;
@@ -724,7 +735,7 @@
     els.csvStatusTag.textContent = 'Tag companies';
     els.strippedContactsList.innerHTML = state.strippedContacts.map((c, idx) => `
       <div class="stripped-row">
-        <div class="stripped-name" title="${esc(c.name)}">${c.linkedinUrl ? `<a href="${esc(c.linkedinUrl)}" target="_blank" rel="noopener noreferrer">${esc(c.name)} ↗</a>` : esc(c.name)}</div>
+        <div class="stripped-name" title="${esc(c.name)}">${safeHttpUrl(c.linkedinUrl) ? `<a href="${esc(safeHttpUrl(c.linkedinUrl))}" target="_blank" rel="noopener noreferrer">${esc(c.name)} ↗</a>` : esc(c.name)}</div>
         <input type="text" class="input input-sm" data-stripped-company="${idx}" placeholder="Company (e.g. CrowdStrike)" />
       </div>
     `).join('');
@@ -2126,8 +2137,8 @@
           return `
             <div class="contact-mini${known ? ' is-known' : ''}">
               <div style="min-width:0; flex:1;">
-                ${c.linkedinUrl
-                  ? `<a class="contact-mini-name" href="${esc(c.linkedinUrl)}" target="_blank" rel="noopener noreferrer">${esc(c.name)}</a>`
+                ${safeHttpUrl(c.linkedinUrl)
+                  ? `<a class="contact-mini-name" href="${esc(safeHttpUrl(c.linkedinUrl))}" target="_blank" rel="noopener noreferrer">${esc(c.name)}</a>`
                   : `<div class="contact-mini-name">${esc(c.name)}</div>`}
                 <div class="contact-mini-pos">${esc(c.position)}</div>
                 <label class="know-check-label${known ? ' checked' : ''}" title="Mark if you personally know this contact and they would vouch for you">
@@ -2177,7 +2188,9 @@
                   ${knownHere.length ? `<span class="known-pill-badge">★ Personally know (${knownHere.length})</span>` : ''}
                   ${j.scoredBy === 'gemini-2.5-flash' ? '<span class="meta-badge remote">Gemini AI</span>' : ''}
                 </div>
-                <a class="job-title-link" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer">${esc(j.title)} ↗</a>
+                ${safeHttpUrl(j.url)
+                  ? `<a class="job-title-link" href="${esc(safeHttpUrl(j.url))}" target="_blank" rel="noopener noreferrer">${esc(j.title)} ↗</a>`
+                  : `<span class="job-title-link">${esc(j.title)}</span>`}
                 <div class="job-meta-row">
                   <span class="meta-badge ${locCls}">${esc(j.location)}</span>
                   <span class="meta-badge">${esc(j.trackLabel)}</span>
@@ -2290,7 +2303,9 @@
         const rolesHtml = (c.matchedRoles || []).length
           ? (c.matchedRoles || []).slice(0, 4).map((r) => `
               <div class="contact-role-item">
-                <a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" style="font-weight:600;">${esc(r.title)} ↗</a>
+                ${safeHttpUrl(r.url)
+                  ? `<a href="${esc(safeHttpUrl(r.url))}" target="_blank" rel="noopener noreferrer" style="font-weight:600;">${esc(r.title)} ↗</a>`
+                  : `<span style="font-weight:600;">${esc(r.title)}</span>`}
                 <span class="fit-pill ${esc(r.fitTier)}">${r.fitScore}%</span>
               </div>
             `).join('')
@@ -2300,8 +2315,8 @@
           <article class="contact-card">
             <div class="contact-card-head">
               <div>
-                ${c.linkedinUrl
-                  ? `<a class="contact-mini-name" style="font-size:15px;" href="${esc(c.linkedinUrl)}" target="_blank" rel="noopener noreferrer">${esc(c.name)} ↗</a>`
+                ${safeHttpUrl(c.linkedinUrl)
+                  ? `<a class="contact-mini-name" style="font-size:15px;" href="${esc(safeHttpUrl(c.linkedinUrl))}" target="_blank" rel="noopener noreferrer">${esc(c.name)} ↗</a>`
                   : `<div class="contact-mini-name" style="font-size:15px;">${esc(c.name)}</div>`}
                 <div style="font-size:13px; font-weight:600; margin-top:2px;">${esc(c.company)}</div>
                 <div class="contact-mini-pos">${esc(c.position)}</div>
@@ -2357,7 +2372,9 @@
             <div class="gated-name">${esc(g.companyName)}</div>
             <div class="gated-contacts">Contacts: ${esc(names + extra)}</div>
           </div>
-          <a class="btn btn-xs btn-outline" href="${esc(g.boardUrl)}" target="_blank" rel="noopener noreferrer">Open board ↗</a>
+          ${safeHttpUrl(g.boardUrl)
+            ? `<a class="btn btn-xs btn-outline" href="${esc(safeHttpUrl(g.boardUrl))}" target="_blank" rel="noopener noreferrer">Open board ↗</a>`
+            : ''}
         </div>
       `;
     }).join('');

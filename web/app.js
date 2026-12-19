@@ -22,6 +22,161 @@
     { id: 'pass', label: 'Pass' }
   ];
 
+  const VIDEO_GUIDES = [
+    {
+      id: 'overview',
+      category: 'getting_started',
+      kicker: 'Video 1 · Overview',
+      title: 'Meet WarmHiring: Why Warm Intros Win',
+      sub: 'Stop applying into the void — see how WarmHiring matches your resume to live jobs where someone already knows your name.',
+      duration: '1:00',
+      src: '/warmhiring-demo.mp4?v=18',
+      poster: '/warmhiring-demo-poster.jpg?v=18',
+      eventName: 'video-explainer',
+      steps: []
+    },
+    {
+      id: 'privacy',
+      category: 'getting_started',
+      kicker: 'Video 2 · Privacy',
+      title: 'Your Privacy & Data Promise',
+      sub: 'Zero server storage, zero LinkedIn login or scraping, and 100% browser-only saves you can clear in 1 click.',
+      duration: '0:35',
+      src: '/warmhiring-privacy.mp4?v=12',
+      poster: '/warmhiring-privacy-poster.jpg?v=12',
+      eventName: 'video-privacy',
+      steps: []
+    },
+    {
+      id: 'guide-resume',
+      category: 'getting_started',
+      kicker: 'Video 3 · Step 1',
+      title: 'Upload Your Resume & Tune Your Fit',
+      sub: 'Drop your PDF or DOCX, set your city & work style, and optionally fine-tune skills or import LinkedIn Skills.csv.',
+      duration: '0:35',
+      src: '/warmhiring-guide-resume.mp4?v=23',
+      poster: '/warmhiring-guide-resume-poster.jpg?v=23',
+      eventName: 'video-guide-resume',
+      steps: [
+        '1. Drop your PDF or DOCX resume in Step 1 (processed strictly in RAM)',
+        '2. Confirm your Target City and Remote / Hybrid / On-site boxes',
+        '3. Optional: open "Customize skills & job families" to add suggestions or Skills.csv'
+      ]
+    },
+    {
+      id: 'guide-contacts',
+      category: 'getting_started',
+      kicker: 'Video 4 · Step 2',
+      title: 'Upload Your Real Network (Best Results)',
+      sub: 'Why real friends, family & former coworkers beat 1,000 random LinkedIn connections — and how to upload Apple, Google, Outlook or LinkedIn.',
+      duration: '0:46',
+      src: '/warmhiring-guide-contacts.mp4?v=23',
+      poster: '/warmhiring-guide-contacts-poster.jpg?v=23',
+      eventName: 'video-guide-contacts',
+      steps: [
+        '1. Click "Upload Contacts" in Step 2',
+        '2. Drop your Apple (.vcf), Google (.csv), Outlook (.csv), or existing LinkedIn CSV',
+        '3. Switch to "Export Contacts (4)" below for 30-second step-by-step export guides'
+      ]
+    },
+    {
+      id: 'guide-nocsv',
+      category: 'getting_started',
+      kicker: 'Video 5 · No CSV Needed',
+      title: 'Industry Packs & Quick-Add Companies',
+      sub: 'No contacts file handy? Scan 200+ live top employers or type dream companies and check 1st-degree LinkedIn connections in 1 click.',
+      duration: '0:33',
+      src: '/warmhiring-guide-nocsv.mp4?v=24',
+      poster: '/warmhiring-guide-nocsv-poster.jpg?v=24',
+      eventName: 'video-guide-nocsv',
+      steps: [
+        '1. Click 1+ recommended Industry Packs in Step 2 (unlocks Run Live immediately)',
+        '2. Or use "Quick-Add Companies" to type dream employers & friends who work there',
+        '3. Click "See my 1st-degree on LinkedIn" on any matched job card'
+      ]
+    },
+    {
+      id: 'guide-intros',
+      category: 'getting_started',
+      kicker: 'Video 6 · Step 3',
+      title: 'Turn Matches Into Real Warm Intros',
+      sub: 'Check "Know personally", read Industry Match badges, copy your tailored 300-char outreach note, and track Sent or Pass.',
+      duration: '0:36',
+      src: '/warmhiring-guide-intros.mp4?v=24',
+      poster: '/warmhiring-guide-intros-poster.jpg?v=24',
+      eventName: 'video-guide-intros',
+      steps: [
+        '1. Check "★ Know personally" next to contacts who would vouch for you',
+        '2. Filter straight to "★ Personally know" to build a focused shortlist',
+        '3. Click "Copy" on your 300-char draft, paste & send manually in LinkedIn (WarmHiring never auto-sends), then mark Sent'
+      ]
+    },
+    {
+      id: 'export-apple',
+      category: 'export',
+      kicker: 'Export · Apple / iPhone',
+      title: 'Export Apple Contacts (.vcf)',
+      sub: 'How to export your real friends & colleagues from iPhone Contacts or Mac Contacts in 10 seconds.',
+      duration: '0:32',
+      src: '/warmhiring-export-apple.mp4?v=24',
+      poster: '/warmhiring-export-apple-poster.jpg?v=24',
+      eventName: 'video-export-apple',
+      steps: [
+        'iPhone: Contacts → Lists → press & hold the list you want (e.g. All Contacts, All iCloud, or custom list) → Export',
+        'Privacy tip: Tap "Filter Fields" and keep ONLY Name, Company, Job Title & Email checked (uncheck phone numbers, addresses & notes!) → Done → Save to Files',
+        'Mac: Contacts → Cmd+A → File → Export → Export vCard (.vcf), then drop into Step 2 → Upload Contacts'
+      ]
+    },
+    {
+      id: 'export-google',
+      category: 'export',
+      kicker: 'Export · Google & Android',
+      title: 'Export Google & Android Contacts',
+      sub: 'Export straight from an Android phone (.vcf) or from contacts.google.com on a computer (Google CSV) in seconds.',
+      duration: '0:32',
+      src: '/warmhiring-export-google.mp4?v=24',
+      poster: '/warmhiring-export-google-poster.jpg?v=24',
+      eventName: 'video-export-google',
+      steps: [
+        'Android phone: Open Google Contacts app → tap Organize (bottom) → Export to file (.vcf)',
+        'Computer: Open contacts.google.com → Export → pick All contacts or a Label → Google CSV',
+        'Drop either your .vcf or .csv file into Step 2 → Upload Contacts'
+      ]
+    },
+    {
+      id: 'export-outlook',
+      category: 'export',
+      kicker: 'Export · Microsoft Outlook',
+      title: 'Export Outlook Contacts (.csv)',
+      sub: '3 quick clicks in outlook.com / Outlook Web to export your work and personal contacts.',
+      duration: '0:24',
+      src: '/warmhiring-export-outlook.mp4?v=23',
+      poster: '/warmhiring-export-outlook-poster.jpg?v=23',
+      eventName: 'video-export-outlook',
+      steps: [
+        '1. Open outlook.com and click the People icon on the left sidebar',
+        '2. Click "Manage contacts" (top right) → "Export contacts"',
+        '3. Choose All contacts (or a folder) → Export → drop contacts.csv into Step 2'
+      ]
+    },
+    {
+      id: 'export-linkedin',
+      category: 'export',
+      kicker: 'Export · LinkedIn',
+      title: 'Export LinkedIn Connections & Skills',
+      sub: 'Exact LinkedIn settings path ("Download larger data archive") plus what to know about LinkedIn\'s Dec 20, 2026 change.',
+      duration: '0:37',
+      src: '/warmhiring-export-linkedin.mp4?v=23',
+      poster: '/warmhiring-export-linkedin-poster.jpg?v=23',
+      eventName: 'video-export-linkedin',
+      steps: [
+        '1. LinkedIn → Me → Settings & Privacy → Data privacy → Get a copy of your data',
+        '2. Choose "Download larger data archive" → Request archive (ZIP includes Connections.csv & Skills.csv)',
+        '3. Note: Post-Dec 20, 2026 exports omit Company/Title — use an earlier CSV, Skills.csv, or Apple/Google/Outlook'
+      ]
+    }
+  ];
+
   const state = {
     tracks: [],
     companyPacks: [],
@@ -67,9 +222,18 @@
     navOutreachBadge: document.getElementById('nav-outreach-badge'),
     demoCtaRow: document.getElementById('demo-cta-row'),
     btnLoadDemo: document.getElementById('btn-load-demo'),
+    btnOpenVideoGuidesNav: document.getElementById('btn-open-video-guides-nav'),
+    btnOpenAllVideos: document.getElementById('btn-open-all-videos'),
+    qvStripTabs: document.getElementById('qv-strip-tabs'),
+    quickVideosGrid: document.getElementById('quick-videos-grid'),
     btnWatchVideo: document.getElementById('btn-watch-video'),
     videoModal: document.getElementById('video-modal'),
     videoModalBackdrop: document.getElementById('video-modal-backdrop'),
+    videoModalTitle: document.getElementById('video-modal-title'),
+    videoModalSub: document.getElementById('video-modal-sub'),
+    videoQuickSteps: document.getElementById('video-quick-steps'),
+    videoModalTabs: document.getElementById('video-modal-tabs'),
+    videoPlaylist: document.getElementById('video-playlist'),
     btnCloseVideo: document.getElementById('btn-close-video'),
     explainerVideo: document.getElementById('explainer-video'),
     privacyModal: document.getElementById('privacy-modal'),
@@ -108,6 +272,7 @@
     profName: document.getElementById('prof-name'),
     profMeta: document.getElementById('prof-meta'),
     profIndustries: document.getElementById('prof-industries'),
+    step1TuneSummary: document.getElementById('step1-tune-summary'),
     profSkills: document.getElementById('prof-skills'),
     skillsCsvInput: document.getElementById('skills-csv-input'),
     btnImportSkillsCsv: document.getElementById('btn-import-skills-csv'),
@@ -432,18 +597,31 @@
 
     renderTrackPicker();
     renderCompanyPacks();
+    updateStep1TuneSummary();
     updateRunButton();
+  }
+
+  function updateStep1TuneSummary() {
+    if (!els.step1TuneSummary) return;
+    const sk = state.selectedSkillChips.size;
+    const tr = state.selectedTracks.size;
+    const kw = state.customKeywords.length;
+    const parts = [`${sk} skills`, `${tr} ${tr === 1 ? 'family' : 'families'}`];
+    if (kw > 0) parts.push(`+${kw} kw`);
+    els.step1TuneSummary.textContent = parts.join(' · ');
   }
 
   function renderSkillPicker() {
     if (!state.detectedSkillChips.length) {
       els.profSkills.innerHTML = '<span class="skill-chip">Resume text extracted</span>';
+      updateStep1TuneSummary();
       return;
     }
     els.profSkills.innerHTML = state.detectedSkillChips.map((s) => {
       const on = state.selectedSkillChips.has(s);
       return `<button type="button" class="skill-chip skill-toggle${on ? ' selected' : ''}" data-pick-skill="${esc(s)}" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(s)}</button>`;
     }).join('');
+    updateStep1TuneSummary();
   }
 
   function renderSuggestedSkills() {
@@ -471,6 +649,7 @@
     els.keywordChipList.innerHTML = state.customKeywords.map((kw) => `
       <button type="button" class="keyword-chip" data-remove-keyword="${esc(kw)}" title="Click to remove">${esc(kw)} <span aria-hidden="true">×</span></button>
     `).join('');
+    updateStep1TuneSummary();
   }
 
   function addKeywordFromInput() {
@@ -534,6 +713,7 @@
         ${esc(tr.label)}
       </button>
     `).join('');
+    updateStep1TuneSummary();
   }
 
   async function fetchJsonSafe(url, makeOptions, retries = 1) {
@@ -2754,12 +2934,90 @@
       if (state.filterStatuses.size > 0 || state.hidePassed) renderExplorerContent();
     });
 
-    function openVideoModal() {
+    let activeVideoId = VIDEO_GUIDES[0].id;
+    let stripVideoCat = 'getting_started';
+    let modalVideoCat = 'getting_started';
+
+    function renderVideoGuidesUI() {
+      if (els.qvStripTabs) {
+        els.qvStripTabs.querySelectorAll('[data-qv-cat]').forEach((btn) => {
+          const active = btn.dataset.qvCat === stripVideoCat;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-selected', String(active));
+        });
+      }
+      if (els.videoModalTabs) {
+        els.videoModalTabs.querySelectorAll('[data-modal-cat]').forEach((btn) => {
+          const active = btn.dataset.modalCat === modalVideoCat;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-selected', String(active));
+        });
+      }
+      if (els.quickVideosGrid) {
+        const stripItems = VIDEO_GUIDES.filter((v) => v.category === stripVideoCat);
+        els.quickVideosGrid.innerHTML = stripItems.map((v) => `
+          <button type="button" class="quick-video-card" data-open-video="${esc(v.id)}">
+            <span class="qv-thumb">
+              <img src="${esc(v.poster)}" alt="" loading="lazy" />
+              <span class="qv-play-dot" aria-hidden="true">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              </span>
+              <span class="qv-duration">${esc(v.duration)}</span>
+            </span>
+            <span class="qv-copy">
+              <span class="qv-kicker">${esc(v.kicker)}</span>
+              <span class="qv-title">${esc(v.title)}</span>
+              <span class="qv-desc">${esc(v.sub)}</span>
+            </span>
+          </button>
+        `).join('');
+      }
+      if (els.videoPlaylist) {
+        const modalItems = VIDEO_GUIDES.filter((v) => v.category === modalVideoCat);
+        els.videoPlaylist.innerHTML = modalItems.map((v) => `
+          <button type="button" class="playlist-item${v.id === activeVideoId ? ' active' : ''}" data-select-video="${esc(v.id)}" role="listitem">
+            <div>
+              <div class="playlist-item-title">${esc(v.title)}</div>
+              <div class="playlist-item-sub">${esc(v.kicker)}</div>
+            </div>
+            <span class="playlist-dur">${esc(v.duration)}</span>
+          </button>
+        `).join('');
+      }
+    }
+
+    function selectVideoGuide(videoId, autoPlay = true) {
+      const v = VIDEO_GUIDES.find((item) => item.id === videoId) || VIDEO_GUIDES[0];
+      activeVideoId = v.id;
+      modalVideoCat = v.category || 'getting_started';
+      if (els.videoModalTitle) els.videoModalTitle.textContent = v.title;
+      if (els.videoModalSub) els.videoModalSub.textContent = v.sub;
+      if (els.videoQuickSteps) {
+        if (v.steps && v.steps.length) {
+          els.videoQuickSteps.innerHTML =
+            '<strong>Quick checklist:</strong>' +
+            v.steps.map((st) => `<span class="video-quick-step-item">${esc(st)}</span>`).join('');
+          els.videoQuickSteps.hidden = false;
+        } else {
+          els.videoQuickSteps.hidden = true;
+          els.videoQuickSteps.innerHTML = '';
+        }
+      }
+      if (els.explainerVideo) {
+        els.explainerVideo.pause();
+        els.explainerVideo.poster = v.poster;
+        els.explainerVideo.src = v.src;
+        els.explainerVideo.load();
+        if (autoPlay) els.explainerVideo.play().catch(() => {});
+      }
+      trackEvent(v.eventName || `video-${v.id}`, `Video Opened: ${v.title}`);
+      renderVideoGuidesUI();
+    }
+
+    function openVideoModal(videoId = VIDEO_GUIDES[0].id) {
       if (!els.videoModal || !els.explainerVideo) return;
-      trackEvent('video-explainer', 'Explainer Video Opened');
       els.videoModal.hidden = false;
-      els.explainerVideo.currentTime = 0;
-      els.explainerVideo.play().catch(() => {});
+      selectVideoGuide(videoId, true);
     }
 
     function closeVideoModal() {
@@ -2768,7 +3026,38 @@
       els.videoModal.hidden = true;
     }
 
-    if (els.btnWatchVideo) els.btnWatchVideo.addEventListener('click', openVideoModal);
+    renderVideoGuidesUI();
+    if (els.btnWatchVideo) els.btnWatchVideo.addEventListener('click', () => openVideoModal('overview'));
+    if (els.btnOpenVideoGuidesNav) els.btnOpenVideoGuidesNav.addEventListener('click', () => openVideoModal('overview'));
+    if (els.btnOpenAllVideos) els.btnOpenAllVideos.addEventListener('click', () => openVideoModal(stripVideoCat === 'export' ? 'export-apple' : 'overview'));
+    if (els.qvStripTabs) {
+      els.qvStripTabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-qv-cat]');
+        if (!btn) return;
+        stripVideoCat = btn.dataset.qvCat;
+        renderVideoGuidesUI();
+      });
+    }
+    if (els.videoModalTabs) {
+      els.videoModalTabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-modal-cat]');
+        if (!btn) return;
+        modalVideoCat = btn.dataset.modalCat;
+        renderVideoGuidesUI();
+      });
+    }
+    document.addEventListener('click', (e) => {
+      const trigger = e.target.closest('[data-open-video]');
+      if (!trigger) return;
+      e.preventDefault();
+      openVideoModal(trigger.dataset.openVideo);
+    });
+    if (els.videoPlaylist) {
+      els.videoPlaylist.addEventListener('click', (e) => {
+        const item = e.target.closest('[data-select-video]');
+        if (item) selectVideoGuide(item.dataset.selectVideo, true);
+      });
+    }
     if (els.btnCloseVideo) els.btnCloseVideo.addEventListener('click', closeVideoModal);
     if (els.videoModalBackdrop) els.videoModalBackdrop.addEventListener('click', closeVideoModal);
 

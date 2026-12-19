@@ -165,8 +165,23 @@ def validate_csv_upload(filename: str, raw_bytes: bytes) -> None:
         raise UploadSecurityError("File appears to be binary rather than plain-text CSV.")
 
 
+def sanitize_http_url(raw: str) -> str:
+    """Allow only safe http(s) URLs; reject javascript:, data:, vbscript:, etc."""
+    text = (raw or "").strip()
+    if not text or len(text) > 2048:
+        return ""
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in text):
+        return ""
+    low = text.lower()
+    if low.startswith(("https://", "http://")):
+        return text
+    if low.startswith(("www.linkedin.com/", "linkedin.com/")):
+        return "https://" + text
+    return ""
+
+
 class UploadRateLimiter:
-    """In-memory per-IP sliding-window limiter for upload endpoints."""
+    """In-memory per-IP sliding-window limiter for upload & scan endpoints."""
 
     def __init__(self, max_requests: int = 25, window_seconds: int = 300) -> None:
         self.max_requests = max_requests
@@ -177,6 +192,10 @@ class UploadRateLimiter:
         """Returns None if allowed, or retry_after_seconds if rate-limited."""
         now = time.monotonic()
         cutoff = now - self.window_seconds
+        if len(self._hits) > 2000:
+            stale = [ip for ip, dq in self._hits.items() if not dq or dq[-1] < cutoff]
+            for ip in stale:
+                self._hits.pop(ip, None)
         q = self._hits[client_ip or "unknown"]
         while q and q[0] < cutoff:
             q.popleft()

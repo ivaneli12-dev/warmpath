@@ -14,6 +14,8 @@ import re
 from collections import defaultdict
 from typing import Any, Dict, List, Optional, Tuple
 
+from core.security import sanitize_http_url
+
 
 COMPANY_REBRANDS: Dict[str, Tuple[str, str]] = {
     "micro focus": ("OpenText", "OpenText acquired Micro Focus in 2023"),
@@ -131,7 +133,7 @@ def _finalize_network(
         full_name = clean_mojibake(entry.get("name", ""))
         company_raw = clean_mojibake(entry.get("company", ""))
         position = clean_mojibake(entry.get("position", ""))
-        url = clean_mojibake(entry.get("url", ""))
+        url = sanitize_http_url(clean_mojibake(entry.get("url", "")))
         email = clean_mojibake(entry.get("email", ""))
         connected_on = clean_mojibake(entry.get("connectedOn", ""))
         first = clean_mojibake(entry.get("first", ""))
@@ -364,7 +366,7 @@ def parse_linkedin_csv(raw_text: str) -> Dict[str, Any]:
 
         company_raw = cell(idx_company)
         position = cell(idx_pos)
-        url = cell(idx_url)
+        url = sanitize_http_url(cell(idx_url))
         connected_on = cell(idx_connected)
 
         # Pick best work email across all email columns

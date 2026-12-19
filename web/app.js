@@ -26,9 +26,9 @@
     {
       id: 'overview',
       category: 'getting_started',
-      kicker: 'Video 1 · Overview',
-      title: 'Meet WarmHiring: Why Warm Intros Win',
-      sub: 'Stop applying into the void — see how WarmHiring matches your resume to live jobs where someone already knows your name.',
+      kicker: '1 · Overview',
+      title: 'Meet WarmHiring',
+      sub: 'Why warm 1st-degree referrals beat 100 cold applications.',
       duration: '1:00',
       src: '/warmhiring-demo.mp4?v=18',
       poster: '/warmhiring-demo-poster.jpg?v=18',
@@ -38,9 +38,9 @@
     {
       id: 'privacy',
       category: 'getting_started',
-      kicker: 'Video 2 · Privacy',
-      title: 'Your Privacy & Data Promise',
-      sub: 'Zero server storage, zero LinkedIn login or scraping, and 100% browser-only saves you can clear in 1 click.',
+      kicker: '2 · Privacy',
+      title: 'Your Privacy Promise',
+      sub: 'Zero server storage, zero LinkedIn login, and 1-click browser clear.',
       duration: '0:35',
       src: '/warmhiring-privacy.mp4?v=12',
       poster: '/warmhiring-privacy-poster.jpg?v=12',
@@ -50,9 +50,9 @@
     {
       id: 'guide-resume',
       category: 'getting_started',
-      kicker: 'Video 3 · Step 1',
-      title: 'Upload Your Resume & Tune Your Fit',
-      sub: 'Drop your PDF or DOCX, set your city & work style, and optionally fine-tune skills or import LinkedIn Skills.csv.',
+      kicker: '3 · Step 1',
+      title: 'Upload Resume & Set Preferences',
+      sub: 'Drop your PDF/DOCX, confirm city & work style, or fine-tune skills.',
       duration: '0:35',
       src: '/warmhiring-guide-resume.mp4?v=23',
       poster: '/warmhiring-guide-resume-poster.jpg?v=23',
@@ -66,25 +66,25 @@
     {
       id: 'guide-contacts',
       category: 'getting_started',
-      kicker: 'Video 4 · Step 2',
-      title: 'Upload Your Real Network (Best Results)',
-      sub: 'Why real friends, family & former coworkers beat 1,000 random LinkedIn connections — and how to upload Apple, Google, Outlook or LinkedIn.',
+      kicker: '4 · Step 2',
+      title: 'Upload People You Actually Know',
+      sub: 'Why real friends & former coworkers beat 1,000 random LinkedIn connections.',
       duration: '0:46',
       src: '/warmhiring-guide-contacts.mp4?v=23',
       poster: '/warmhiring-guide-contacts-poster.jpg?v=23',
       eventName: 'video-guide-contacts',
       steps: [
         '1. Click "Upload Contacts" in Step 2',
-        '2. Drop your Apple (.vcf), Google (.csv), Outlook (.csv), or existing LinkedIn CSV',
+        '2. Drop your Apple (.vcf), Google/Android, Outlook (.csv), or existing LinkedIn CSV',
         '3. Switch to "Export Contacts (4)" below for 30-second step-by-step export guides'
       ]
     },
     {
       id: 'guide-nocsv',
       category: 'getting_started',
-      kicker: 'Video 5 · No CSV Needed',
-      title: 'Industry Packs & Quick-Add Companies',
-      sub: 'No contacts file handy? Scan 200+ live top employers or type dream companies and check 1st-degree LinkedIn connections in 1 click.',
+      kicker: '5 · No CSV?',
+      title: 'Scan Without a Contacts File',
+      sub: 'Use curated Industry Packs, Quick-Add, and 1-click LinkedIn lookup.',
       duration: '0:33',
       src: '/warmhiring-guide-nocsv.mp4?v=24',
       poster: '/warmhiring-guide-nocsv-poster.jpg?v=24',
@@ -98,9 +98,9 @@
     {
       id: 'guide-intros',
       category: 'getting_started',
-      kicker: 'Video 6 · Step 3',
-      title: 'Turn Matches Into Real Warm Intros',
-      sub: 'Check "Know personally", read Industry Match badges, copy your tailored 300-char outreach note, and track Sent or Pass.',
+      kicker: '6 · Step 3',
+      title: 'Turn Matches Into Warm Intros',
+      sub: 'Flag people you know, copy your 300-char note, and send manually in LinkedIn.',
       duration: '0:36',
       src: '/warmhiring-guide-intros.mp4?v=24',
       poster: '/warmhiring-guide-intros-poster.jpg?v=24',
@@ -114,9 +114,9 @@
     {
       id: 'export-apple',
       category: 'export',
-      kicker: 'Export · Apple / iPhone',
-      title: 'Export Apple Contacts (.vcf)',
-      sub: 'How to export your real friends & colleagues from iPhone Contacts or Mac Contacts in 10 seconds.',
+      kicker: 'iPhone & Mac',
+      title: 'Apple Contacts',
+      sub: 'Export a privacy-filtered .vcf in 10 seconds (Name, Company & Email only).',
       duration: '0:32',
       src: '/warmhiring-export-apple.mp4?v=24',
       poster: '/warmhiring-export-apple-poster.jpg?v=24',
@@ -130,9 +130,9 @@
     {
       id: 'export-google',
       category: 'export',
-      kicker: 'Export · Google & Android',
-      title: 'Export Google & Android Contacts',
-      sub: 'Export straight from an Android phone (.vcf) or from contacts.google.com on a computer (Google CSV) in seconds.',
+      kicker: 'Android & Web',
+      title: 'Google Contacts',
+      sub: 'Export from the Android app (.vcf) or contacts.google.com (.csv).',
       duration: '0:32',
       src: '/warmhiring-export-google.mp4?v=24',
       poster: '/warmhiring-export-google-poster.jpg?v=24',
@@ -146,9 +146,9 @@
     {
       id: 'export-outlook',
       category: 'export',
-      kicker: 'Export · Microsoft Outlook',
-      title: 'Export Outlook Contacts (.csv)',
-      sub: '3 quick clicks in outlook.com / Outlook Web to export your work and personal contacts.',
+      kicker: 'Outlook Web',
+      title: 'Microsoft Outlook',
+      sub: '3 clicks in outlook.com → People → Manage contacts → Export.',
       duration: '0:24',
       src: '/warmhiring-export-outlook.mp4?v=23',
       poster: '/warmhiring-export-outlook-poster.jpg?v=23',
@@ -162,9 +162,9 @@
     {
       id: 'export-linkedin',
       category: 'export',
-      kicker: 'Export · LinkedIn',
-      title: 'Export LinkedIn Connections & Skills',
-      sub: 'Exact LinkedIn settings path ("Download larger data archive") plus what to know about LinkedIn\'s Dec 20, 2026 change.',
+      kicker: 'LinkedIn',
+      title: 'LinkedIn Archive & Skills',
+      sub: 'How to request the larger data archive + Dec 20, 2026 update.',
       duration: '0:37',
       src: '/warmhiring-export-linkedin.mp4?v=23',
       poster: '/warmhiring-export-linkedin-poster.jpg?v=23',
@@ -223,9 +223,8 @@
     demoCtaRow: document.getElementById('demo-cta-row'),
     btnLoadDemo: document.getElementById('btn-load-demo'),
     btnOpenVideoGuidesNav: document.getElementById('btn-open-video-guides-nav'),
-    btnOpenAllVideos: document.getElementById('btn-open-all-videos'),
-    qvStripTabs: document.getElementById('qv-strip-tabs'),
     quickVideosGrid: document.getElementById('quick-videos-grid'),
+    quickVideosExportGrid: document.getElementById('quick-videos-export-grid'),
     btnWatchVideo: document.getElementById('btn-watch-video'),
     videoModal: document.getElementById('video-modal'),
     videoModalBackdrop: document.getElementById('video-modal-backdrop'),
@@ -2935,17 +2934,28 @@
     });
 
     let activeVideoId = VIDEO_GUIDES[0].id;
-    let stripVideoCat = 'getting_started';
     let modalVideoCat = 'getting_started';
 
+    function renderVideoCardHtml(v) {
+      return `
+        <button type="button" class="quick-video-card" data-open-video="${esc(v.id)}">
+          <span class="qv-thumb">
+            <img src="${esc(v.poster)}" alt="" loading="lazy" />
+            <span class="qv-play-dot" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            </span>
+            <span class="qv-duration">${esc(v.duration)}</span>
+          </span>
+          <span class="qv-copy">
+            <span class="qv-kicker">${esc(v.kicker)}</span>
+            <span class="qv-title">${esc(v.title)}</span>
+            <span class="qv-desc">${esc(v.sub)}</span>
+          </span>
+        </button>
+      `;
+    }
+
     function renderVideoGuidesUI() {
-      if (els.qvStripTabs) {
-        els.qvStripTabs.querySelectorAll('[data-qv-cat]').forEach((btn) => {
-          const active = btn.dataset.qvCat === stripVideoCat;
-          btn.classList.toggle('active', active);
-          btn.setAttribute('aria-selected', String(active));
-        });
-      }
       if (els.videoModalTabs) {
         els.videoModalTabs.querySelectorAll('[data-modal-cat]').forEach((btn) => {
           const active = btn.dataset.modalCat === modalVideoCat;
@@ -2954,23 +2964,16 @@
         });
       }
       if (els.quickVideosGrid) {
-        const stripItems = VIDEO_GUIDES.filter((v) => v.category === stripVideoCat);
-        els.quickVideosGrid.innerHTML = stripItems.map((v) => `
-          <button type="button" class="quick-video-card" data-open-video="${esc(v.id)}">
-            <span class="qv-thumb">
-              <img src="${esc(v.poster)}" alt="" loading="lazy" />
-              <span class="qv-play-dot" aria-hidden="true">
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-              </span>
-              <span class="qv-duration">${esc(v.duration)}</span>
-            </span>
-            <span class="qv-copy">
-              <span class="qv-kicker">${esc(v.kicker)}</span>
-              <span class="qv-title">${esc(v.title)}</span>
-              <span class="qv-desc">${esc(v.sub)}</span>
-            </span>
-          </button>
-        `).join('');
+        els.quickVideosGrid.innerHTML = VIDEO_GUIDES
+          .filter((v) => v.category === 'getting_started')
+          .map(renderVideoCardHtml)
+          .join('');
+      }
+      if (els.quickVideosExportGrid) {
+        els.quickVideosExportGrid.innerHTML = VIDEO_GUIDES
+          .filter((v) => v.category === 'export')
+          .map(renderVideoCardHtml)
+          .join('');
       }
       if (els.videoPlaylist) {
         const modalItems = VIDEO_GUIDES.filter((v) => v.category === modalVideoCat);
@@ -3029,15 +3032,6 @@
     renderVideoGuidesUI();
     if (els.btnWatchVideo) els.btnWatchVideo.addEventListener('click', () => openVideoModal('overview'));
     if (els.btnOpenVideoGuidesNav) els.btnOpenVideoGuidesNav.addEventListener('click', () => openVideoModal('overview'));
-    if (els.btnOpenAllVideos) els.btnOpenAllVideos.addEventListener('click', () => openVideoModal(stripVideoCat === 'export' ? 'export-apple' : 'overview'));
-    if (els.qvStripTabs) {
-      els.qvStripTabs.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-qv-cat]');
-        if (!btn) return;
-        stripVideoCat = btn.dataset.qvCat;
-        renderVideoGuidesUI();
-      });
-    }
     if (els.videoModalTabs) {
       els.videoModalTabs.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-modal-cat]');

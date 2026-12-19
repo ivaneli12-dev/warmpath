@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WarmHiring — Resume-to-Network Job Matcher</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=24" />
-  <link rel="stylesheet" href="/styles.css?v=24" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=25" />
+  <link rel="stylesheet" href="/styles.css?v=25" />
 </head>
 <body>
   <!-- Sticky Navigation -->
@@ -421,22 +421,18 @@
         </button>
       </div>
 
-      <!-- New Here? Quick Videos Homepage Strip -->
+      <!-- New Here? Quick Videos Homepage Strip (All 10 Videos Openly Organized in 2 Clean Sections) -->
       <div class="quick-videos-strip" id="quick-videos-strip" role="region" aria-labelledby="quick-videos-heading">
         <div class="quick-videos-head">
           <div>
             <h2 class="quick-videos-title" id="quick-videos-heading">New here? Watch our quick videos</h2>
             <p class="quick-videos-sub">Short 25–60 second clips covering how WarmHiring works, privacy, and step-by-step contact exports.</p>
           </div>
-          <div class="qv-head-controls">
-            <div class="qv-cat-tabs" id="qv-strip-tabs" role="tablist" aria-label="Video categories">
-              <button type="button" class="qv-cat-tab active" data-qv-cat="getting_started" role="tab" aria-selected="true">Getting Started (6)</button>
-              <button type="button" class="qv-cat-tab" data-qv-cat="export" role="tab" aria-selected="false">Export Contacts (4)</button>
-            </div>
-            <button type="button" class="btn btn-outline btn-xs" id="btn-open-all-videos">Open library →</button>
-          </div>
         </div>
-        <div class="quick-videos-grid" id="quick-videos-grid"></div>
+        <div class="qv-section-label">Getting Started</div>
+        <div class="quick-videos-grid qv-grid-3" id="quick-videos-grid"></div>
+        <div class="qv-section-label qv-section-label-second">How to Export Your Contacts</div>
+        <div class="quick-videos-grid qv-grid-4" id="quick-videos-export-grid"></div>
       </div>
     </section>
 
@@ -771,7 +767,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/app.js?v=24"></script>
+  <script src="/app.js?v=25"></script>
   <script data-goatcounter="https://warmhiring.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>

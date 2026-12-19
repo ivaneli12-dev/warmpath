@@ -326,6 +326,7 @@
     btnSelectTop25: document.getElementById('btn-select-top25'),
     btnSelectAll: document.getElementById('btn-select-all'),
     btnSelectNone: document.getElementById('btn-select-none'),
+    btnAddMoreContacts: document.getElementById('btn-add-more-contacts'),
     btnReplaceCsv: document.getElementById('btn-replace-csv'),
 
     // Launch & Live Scan
@@ -940,7 +941,156 @@
     }
   }
 
-  function applyNetworkData(network) {
+  const SOURCE_BADGE_LABELS = {
+    industry_packs: 'Resume-Only Packs',
+    google_csv: 'Google Contacts',
+    outlook_csv: 'Outlook Contacts',
+    apple_vcard: 'Apple Contacts',
+    quick_add: 'Quick-Add List',
+    linkedin_csv: 'LinkedIn CSV'
+  };
+
+  function contactMatchKeys(c, companyKey) {
+    const keys = [];
+    const name = (c.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (name && name.length >= 2) keys.push(`nm::${name}::${companyKey}`);
+    const url = (c.linkedinUrl || '').trim().toLowerCase().replace(/\/+$/, '');
+    if (url) keys.push(`li::${url}`);
+    const email = (c.email || '').trim().toLowerCase();
+    if (email) keys.push(`em::${email}`);
+    if (!keys.length) keys.push(`raw::${Math.random()}`);
+    return keys;
+  }
+
+  function dedupeCompanyContacts(list, companyKey) {
+    const unique = [];
+    const keyToIdx = new Map();
+    for (const c of list || []) {
+      const keys = contactMatchKeys(c, companyKey);
+      let foundIdx = -1;
+      for (const k of keys) {
+        if (keyToIdx.has(k)) {
+          foundIdx = keyToIdx.get(k);
+          break;
+        }
+      }
+      if (foundIdx >= 0) {
+        unique[foundIdx] = mergeTwoContacts(unique[foundIdx], c);
+        for (const k of contactMatchKeys(unique[foundIdx], companyKey)) {
+          keyToIdx.set(k, foundIdx);
+        }
+      } else {
+        const idx = unique.length;
+        unique.push(c);
+        for (const k of keys) keyToIdx.set(k, idx);
+      }
+    }
+    return unique;
+  }
+
+  function mergeTwoContacts(a, b) {
+    const betterRole = (Number(b.warmWeight || 0) > Number(a.warmWeight || 0));
+    const mergedPos = (b.position && (!a.position || a.position === 'Connection' || b.position.length > a.position.length))
+      ? b.position
+      : (a.position || b.position || '');
+    return {
+      ...a,
+      linkedinUrl: a.linkedinUrl || b.linkedinUrl || '',
+      email: a.email || b.email || '',
+      position: mergedPos,
+      contactType: betterRole ? b.contactType : a.contactType,
+      warmWeight: Math.max(Number(a.warmWeight || 0), Number(b.warmWeight || 0)),
+      typeNote: a.typeNote || b.typeNote || ''
+    };
+  }
+
+  function mergeNetworkData(base, incoming) {
+    if (!base) {
+      const fmts = incoming.sourceFormats || (incoming.sourceFormat ? [incoming.sourceFormat] : []);
+      return { ...incoming, sourceFormats: Array.from(new Set(fmts)) };
+    }
+    const baseFmts = base.sourceFormats || (base.sourceFormat ? [base.sourceFormat] : []);
+    const incFmts = incoming.sourceFormats || (incoming.sourceFormat ? [incoming.sourceFormat] : []);
+    const sourceFormats = Array.from(new Set([...baseFmts, ...incFmts]));
+
+    const compMap = new Map();
+    const ingestCompany = (comp) => {
+      const key = comp.companyKey;
+      if (!compMap.has(key)) {
+        compMap.set(key, {
+          ...comp,
+          contacts: [...(comp.contacts || [])]
+        });
+        return;
+      }
+      const cur = compMap.get(key);
+      cur.knownAts = cur.knownAts || comp.knownAts || null;
+      cur.rebrandNote = cur.rebrandNote || comp.rebrandNote || '';
+      cur.isAgency = Boolean(cur.isAgency && comp.isAgency);
+      cur.contacts = [...(cur.contacts || []), ...(comp.contacts || [])];
+    };
+
+    for (const c of base.companies || []) ingestCompany(c);
+    for (const c of incoming.companies || []) ingestCompany(c);
+
+    const companies = [];
+    const allContacts = [];
+    const contactTypeCounts = {};
+
+    for (const comp of compMap.values()) {
+      const contacts = dedupeCompanyContacts(comp.contacts || [], comp.companyKey).sort(
+        (a, b) => Number(b.warmWeight || 0) - Number(a.warmWeight || 0) || (a.name || '').localeCompare(b.name || '')
+      );
+      let rec = 0;
+      let lead = 0;
+      let peer = 0;
+      let warmScore = 0;
+      for (const c of contacts) {
+        const ct = c.contactType || 'peer';
+        contactTypeCounts[ct] = (contactTypeCounts[ct] || 0) + 1;
+        if (ct === 'recruiter') rec++;
+        else if (ct === 'hiring_leader') lead++;
+        else if (ct === 'peer') peer++;
+        warmScore += Number(c.warmWeight || 1);
+        allContacts.push(c);
+      }
+      companies.push({
+        ...comp,
+        contacts,
+        recruiterCount: rec,
+        leaderCount: lead,
+        peerCount: peer,
+        totalContacts: contacts.length,
+        warmScore: warmScore || comp.warmScore || 1
+      });
+    }
+
+    companies.sort((a, b) => {
+      const aLive = a.knownAts ? 1 : 0;
+      const bLive = b.knownAts ? 1 : 0;
+      if (bLive !== aLive) return bLive - aLive;
+      return (b.warmScore || 0) - (a.warmScore || 0) || a.companyName.localeCompare(b.companyName);
+    });
+
+    const employerCompanies = companies.filter((c) => !c.isAgency).length;
+    const agencyCompanies = companies.filter((c) => c.isAgency).length;
+
+    return {
+      sourceFormat: sourceFormats.length > 1 ? 'multi_source' : (sourceFormats[0] || incoming.sourceFormat),
+      sourceFormats,
+      totalContacts: allContacts.length,
+      totalCompanies: companies.length,
+      employerCompanies,
+      agencyCompanies,
+      contactTypeCounts,
+      rebrandNotes: Array.from(new Set([...(base.rebrandNotes || []), ...(incoming.rebrandNotes || [])])),
+      contacts: allContacts,
+      companies
+    };
+  }
+
+  function applyNetworkData(network, preserveExistingKeys = false) {
+    const prevSelected = preserveExistingKeys ? new Set(state.selectedCompanyKeys) : new Set();
     state.network = network;
     const employers = (network.companies || []).filter((c) => !c.isAgency);
     const liveAtsFirst = [...employers].sort((a, b) => {
@@ -949,8 +1099,16 @@
       if (bLive !== aLive) return bLive - aLive;
       return b.warmScore - a.warmScore;
     });
-    const defaultCap = employers.length <= 100 ? employers.length : 60;
-    state.selectedCompanyKeys = new Set(liveAtsFirst.slice(0, defaultCap).map((c) => c.companyKey));
+    if (preserveExistingKeys && prevSelected.size > 0) {
+      const mergedKeys = new Set(prevSelected);
+      const newlyAdded = liveAtsFirst.filter((c) => !mergedKeys.has(c.companyKey));
+      const addCap = newlyAdded.length <= 60 ? newlyAdded.length : 40;
+      for (const c of newlyAdded.slice(0, addCap)) mergedKeys.add(c.companyKey);
+      state.selectedCompanyKeys = mergedKeys;
+    } else {
+      const defaultCap = employers.length <= 100 ? employers.length : 60;
+      state.selectedCompanyKeys = new Set(liveAtsFirst.slice(0, defaultCap).map((c) => c.companyKey));
+    }
 
     els.csvError.hidden = true;
     if (els.step2Tabs) els.step2Tabs.hidden = true;
@@ -967,15 +1125,10 @@
     els.csvStatusTag.classList.add('ready');
 
     const tc = network.contactTypeCounts || {};
-    const sourceBadges = {
-      industry_packs: 'Resume-Only Packs',
-      google_csv: 'Google Contacts',
-      outlook_csv: 'Outlook Contacts',
-      apple_vcard: 'Apple vCard',
-      quick_add: 'Quick-Add List',
-      linkedin_csv: 'LinkedIn CSV'
-    };
-    const srcLabel = sourceBadges[network.sourceFormat] || '';
+    const fmts = network.sourceFormats && network.sourceFormats.length
+      ? network.sourceFormats
+      : (network.sourceFormat ? [network.sourceFormat] : []);
+    const srcLabel = fmts.map((f) => SOURCE_BADGE_LABELS[f] || f).filter(Boolean).join(' + ');
     const stats = [];
     if (srcLabel) stats.push(`<span class="net-stat"><strong>${esc(srcLabel)}</strong></span>`);
     if (network.totalContacts > 0) stats.push(`<span class="net-stat"><strong>${network.totalContacts}</strong> contacts</span>`);
@@ -1029,26 +1182,72 @@
     els.pickerSelectedCount.textContent = `${state.selectedCompanyKeys.size} of ${state.network.employerCompanies} employers selected${batchNote}`;
   }
 
-  async function uploadCsvFile(file) {
+  let appendNextContactUpload = false;
+
+  async function uploadCsvFiles(fileList, appendMode = false) {
+    const files = Array.from(fileList || []).filter(Boolean);
+    if (!files.length) return;
     els.csvError.hidden = true;
-    els.csvStatusTag.textContent = 'Parsing...';
-    try {
-      const data = await fetchJsonSafe('/api/parse-linkedin', () => {
-        const fd = new FormData();
-        fd.append('file', file);
-        return { method: 'POST', body: fd };
-      });
-      if (data.isStrippedLinkedIn) {
-        renderStrippedContactsTagger(data.unmappedContacts || []);
-        showToast('LinkedIn export had no Company column — tag people you know or use Resume-Only Mode!');
-        return;
+    els.csvStatusTag.textContent = files.length > 1 ? `Parsing ${files.length} files...` : 'Parsing...';
+
+    const shouldMergeExisting = Boolean(appendMode && state.network && state.network.sourceFormat !== 'industry_packs');
+    let combined = shouldMergeExisting ? state.network : null;
+    const prevContacts = combined ? (combined.totalContacts || 0) : 0;
+    const prevEmployers = combined ? (combined.employerCompanies || 0) : 0;
+    let parsedCount = 0;
+    let strippedSkipped = 0;
+    let lastStripped = null;
+    const errors = [];
+
+    for (const file of files) {
+      try {
+        const data = await fetchJsonSafe('/api/parse-linkedin', () => {
+          const fd = new FormData();
+          fd.append('file', file);
+          return { method: 'POST', body: fd };
+        });
+        if (data.isStrippedLinkedIn) {
+          strippedSkipped++;
+          lastStripped = data;
+          continue;
+        }
+        combined = mergeNetworkData(combined, data);
+        parsedCount++;
+        trackEvent(`contacts-uploaded-${data.sourceFormat || 'csv'}`, `Contacts Uploaded (${data.sourceFormat || 'csv'})`);
+      } catch (err) {
+        errors.push(`${file.name}: ${err.message}`);
       }
-      applyNetworkData(data);
-      trackEvent(`contacts-uploaded-${data.sourceFormat || 'csv'}`, `Contacts Uploaded (${data.sourceFormat || 'csv'})`);
-      showToast(`Parsed ${data.totalContacts} contacts across ${data.employerCompanies} employers`);
-    } catch (err) {
+    }
+
+    if (parsedCount === 0 && lastStripped) {
+      renderStrippedContactsTagger(lastStripped.unmappedContacts || []);
+      showToast('LinkedIn export had no Company column — tag people you know or upload Apple/Google/Outlook!');
+      return;
+    }
+
+    if (!combined || parsedCount === 0) {
       els.csvStatusTag.textContent = 'Error';
-      els.csvError.textContent = err.message;
+      els.csvError.textContent = errors.join(' · ') || 'Could not parse any contacts from the selected file(s).';
+      els.csvError.hidden = false;
+      return;
+    }
+
+    applyNetworkData(combined, shouldMergeExisting);
+    if (shouldMergeExisting) {
+      const addedC = Math.max(0, combined.totalContacts - prevContacts);
+      const addedE = Math.max(0, combined.employerCompanies - prevEmployers);
+      trackEvent('contacts-merged-multi', 'Multi-Source Contacts Merged');
+      showToast(`Merged! +${addedC} new contacts (+${addedE} new employers) · ${combined.totalContacts} total`);
+    } else if (parsedCount > 1) {
+      trackEvent('contacts-merged-multi', 'Multi-Source Contacts Merged');
+      const skipNote = strippedSkipped ? ` (${strippedSkipped} stripped LinkedIn skipped)` : '';
+      showToast(`Merged ${parsedCount} files: ${combined.totalContacts} unique contacts across ${combined.employerCompanies} employers${skipNote}`);
+    } else {
+      showToast(`Parsed ${combined.totalContacts} contacts across ${combined.employerCompanies} employers`);
+    }
+
+    if (errors.length) {
+      els.csvError.textContent = `Some files skipped: ${errors.join(' · ')}`;
       els.csvError.hidden = false;
     }
   }
@@ -2384,7 +2583,7 @@
     showToast('Exported full scan report JSON');
   }
 
-  function wireDropzone(zoneEl, inputEl, onFile) {
+  function wireDropzone(zoneEl, inputEl, onFiles, opts = {}) {
     ['dragenter', 'dragover'].forEach((evt) => {
       zoneEl.addEventListener(evt, (e) => { e.preventDefault(); zoneEl.classList.add('dragover'); });
     });
@@ -2392,12 +2591,17 @@
       zoneEl.addEventListener(evt, (e) => { e.preventDefault(); zoneEl.classList.remove('dragover'); });
     });
     zoneEl.addEventListener('drop', (e) => {
-      const f = e.dataTransfer?.files?.[0];
-      if (f) onFile(f);
+      const fl = e.dataTransfer?.files;
+      if (!fl || !fl.length) return;
+      if (opts.multiple) onFiles(fl);
+      else onFiles(fl[0]);
     });
     inputEl.addEventListener('change', (e) => {
-      const f = e.target.files?.[0];
-      if (f) onFile(f);
+      const fl = e.target.files;
+      if (fl && fl.length) {
+        if (opts.multiple) onFiles(fl);
+        else onFiles(fl[0]);
+      }
       inputEl.value = '';
     });
   }
@@ -2619,8 +2823,26 @@
         }
       });
     }
-    wireDropzone(els.csvDropzone, els.csvFileInput, uploadCsvFile);
-    els.btnBrowseCsv.addEventListener('click', () => els.csvFileInput.click());
+    wireDropzone(
+      els.csvDropzone,
+      els.csvFileInput,
+      (files) => {
+        const shouldAppend = appendNextContactUpload;
+        appendNextContactUpload = false;
+        uploadCsvFiles(files, shouldAppend);
+      },
+      { multiple: true }
+    );
+    els.btnBrowseCsv.addEventListener('click', () => {
+      appendNextContactUpload = false;
+      els.csvFileInput.click();
+    });
+    if (els.btnAddMoreContacts) {
+      els.btnAddMoreContacts.addEventListener('click', () => {
+        appendNextContactUpload = true;
+        els.csvFileInput.click();
+      });
+    }
     els.btnTogglePasteCsv.addEventListener('click', () => { els.csvPasteBox.hidden = !els.csvPasteBox.hidden; });
     els.btnParsePastedCsv.addEventListener('click', parsePastedCsv);
     els.btnReplaceCsv.addEventListener('click', () => {

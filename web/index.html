@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WarmHiring — Resume-to-Network Job Matcher</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=25" />
-  <link rel="stylesheet" href="/styles.css?v=25" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=26" />
+  <link rel="stylesheet" href="/styles.css?v=26" />
 </head>
 <body>
   <!-- Sticky Navigation -->
@@ -317,12 +317,12 @@
           <!-- Mode B: Universal Contacts Upload (LinkedIn / Google / Outlook / Apple VCF) -->
           <div class="step2-pane" id="pane-upload" hidden>
             <div class="dropzone" id="csv-dropzone">
-              <input type="file" id="csv-file-input" accept=".csv,.tsv,.vcf" hidden />
+              <input type="file" id="csv-file-input" accept=".csv,.tsv,.vcf" multiple hidden />
               <div class="dropzone-icon" aria-hidden="true">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
               </div>
-              <p class="dropzone-main">Drop <strong>LinkedIn, Google, Outlook (.csv)</strong> or <strong>Apple (.vcf)</strong> here, or <button type="button" class="text-link" id="btn-browse-csv">browse files</button></p>
-              <p class="dropzone-alt">Never stored, shared, or emailed · or <button type="button" class="text-link" id="btn-toggle-paste-csv">paste CSV rows</button></p>
+              <p class="dropzone-main">Drop <strong>1 or more files</strong> — <strong>Apple (.vcf)</strong>, <strong>Google</strong>, <strong>Outlook</strong>, or <strong>LinkedIn (.csv)</strong> here, or <button type="button" class="text-link" id="btn-browse-csv">browse files</button></p>
+              <p class="dropzone-alt">Upload multiple sources together to merge &amp; deduplicate · Never stored · or <button type="button" class="text-link" id="btn-toggle-paste-csv">paste CSV rows</button></p>
             </div>
 
             <div class="export-guides-bar" role="region" aria-label="How to export contacts videos">
@@ -390,7 +390,10 @@
 
             <div class="picker-footer">
               <span class="picker-count" id="picker-selected-count">0 companies selected</span>
-              <button type="button" class="btn btn-xs btn-ghost" id="btn-replace-csv">Change source / companies</button>
+              <div class="picker-footer-actions">
+                <button type="button" class="btn btn-xs btn-outline" id="btn-add-more-contacts" title="Merge another Apple, Google, Outlook, or LinkedIn contacts file">+ Add another file</button>
+                <button type="button" class="btn btn-xs btn-ghost" id="btn-replace-csv">Change source</button>
+              </div>
             </div>
           </div>
         </div>
@@ -767,7 +770,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/app.js?v=25"></script>
+  <script src="/app.js?v=26"></script>
   <script data-goatcounter="https://warmhiring.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>

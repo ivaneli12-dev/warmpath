@@ -47,6 +47,10 @@ async def handle_index(_request: web.Request) -> web.FileResponse:
     return web.FileResponse(WEB_DIR / "index.html")
 
 
+async def handle_videos(_request: web.Request) -> web.FileResponse:
+    return web.FileResponse(WEB_DIR / "videos.html")
+
+
 async def handle_health(_request: web.Request) -> web.Response:
     return web.json_response({
         "status": "ok",
@@ -458,7 +462,7 @@ async def handle_scan_stream(request: web.Request) -> web.StreamResponse:
 @web.middleware
 async def no_cache_static_middleware(request: web.Request, handler):
     resp = await handler(request)
-    if request.path in ("/", "/index.html", "/app.js", "/styles.css", "/favicon.svg"):
+    if request.path in ("/", "/index.html", "/videos", "/videos.html", "/videos-data.js", "/app.js", "/styles.css", "/favicon.svg"):
         resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["X-Frame-Options"] = "SAMEORIGIN"
@@ -472,6 +476,8 @@ def create_app() -> web.Application:
         middlewares=[no_cache_static_middleware],
     )
     app.router.add_get("/", handle_index)
+    app.router.add_get("/videos", handle_videos)
+    app.router.add_get("/videos/", handle_videos)
     app.router.add_get("/api/health", handle_health)
     app.router.add_get("/api/tracks", handle_tracks)
     app.router.add_get("/api/company-packs", handle_company_packs)

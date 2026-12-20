@@ -491,7 +491,7 @@ async def handle_scan_stream(request: web.Request) -> web.StreamResponse:
 @web.middleware
 async def no_cache_static_middleware(request: web.Request, handler):
     resp = await handler(request)
-    if request.path in ("/", "/index.html", "/videos", "/videos.html", "/videos-data.js", "/videos.js", "/app.js", "/styles.css", "/favicon.svg"):
+    if request.path in ("/", "/index.html", "/videos", "/videos.html", "/site-config.js", "/videos-data.js", "/videos.js", "/app.js", "/styles.css", "/favicon.svg"):
         resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["X-Frame-Options"] = "SAMEORIGIN"

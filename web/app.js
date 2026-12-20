@@ -1740,9 +1740,41 @@
     updateNavContacted();
   }
 
+  function getScanContactedCounts() {
+    if (!state.scanResult) {
+      return { jobCount: 0, contactCount: 0, total: 0 };
+    }
+    const isContacted = (id) => {
+      const st = getStatus(id);
+      return st === 'sent' || st === 'replied';
+    };
+    const jobCount = (state.scanResult.jobs || []).filter((j) => isContacted(j.id)).length;
+    const contactCount = (state.scanResult.contacts || []).filter((c) => isContacted(c.id)).length;
+    return { jobCount, contactCount, total: jobCount + contactCount };
+  }
+
+  function isContactedFilterActive() {
+    return (
+      state.filterStatuses.size === 2 &&
+      state.filterStatuses.has('sent') &&
+      state.filterStatuses.has('replied')
+    );
+  }
+
   function updateNavContacted() {
-    const count = Object.values(state.edits).filter((e) => e.status === 'sent' || e.status === 'replied').length;
-    els.navOutreachBadge.textContent = `${count} contacted`;
+    if (!els.navOutreachBadge) return;
+    const { total } = getScanContactedCounts();
+    const active = isContactedFilterActive();
+    els.navOutreachBadge.textContent = active ? `✓ ${total} contacted` : `${total} contacted`;
+    els.navOutreachBadge.classList.toggle('is-active', active);
+    els.navOutreachBadge.setAttribute('aria-pressed', String(active));
+    if (active) {
+      els.navOutreachBadge.title = 'Filtering to your Sent & Replied outreach — click again to show all matches';
+    } else if (total > 0) {
+      els.navOutreachBadge.title = `${total} marked Sent or Replied in this scan — click to filter straight to them`;
+    } else {
+      els.navOutreachBadge.title = 'Outreach tracker: 0 marked Sent or Replied in this scan (click "Copy + Mark Sent" on any draft to track it)';
+    }
   }
 
   function renderDashboardActionBar() {
@@ -2909,6 +2941,42 @@
 
     els.btnClearExplorer.addEventListener('click', () => { resetExplorerFilters(); renderDashboard(); });
     els.btnEmptyReset.addEventListener('click', () => { resetExplorerFilters(); renderDashboard(); });
+
+    if (els.navOutreachBadge) {
+      els.navOutreachBadge.addEventListener('click', () => {
+        if (!state.scanResult) return;
+        // Ensure results view is visible if user had toggled Setup open
+        if (els.resultsDashboard.hidden) {
+          els.setupWorkspace.hidden = true;
+          els.resultsDashboard.hidden = false;
+          els.btnToggleSetup.querySelector('span').textContent = 'New scan / Edit';
+        }
+        if (isContactedFilterActive()) {
+          state.filterStatuses.clear();
+          renderDashboard();
+          showToast('Showing all matched roles');
+          return;
+        }
+        const { jobCount, contactCount, total } = getScanContactedCounts();
+        if (total === 0) {
+          showToast('0 contacted in this scan — click "Copy + Mark Sent" on any outreach draft (or set status to Sent) to track your intros!');
+          return;
+        }
+        state.fitTab = 'all';
+        state.filterStatuses = new Set(['sent', 'replied']);
+        if (jobCount === 0 && contactCount > 0) {
+          state.viewMode = 'contacts';
+          setMobileTab('contacts', false);
+        } else {
+          state.viewMode = 'jobs';
+          setMobileTab('jobs', false);
+        }
+        renderDashboard();
+        const expEl = document.getElementById('explorer-section');
+        if (expEl) expEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        showToast(`Filtering to ${total} contacted — click "${total} contacted" again to show all`);
+      });
+    }
 
     // Explorer delegation (drawer toggle, expand contacts, copy, copy+sent, draft edit, know-personally, status change)
     const exp = document.getElementById('explorer-section');

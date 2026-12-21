@@ -54,6 +54,7 @@
     openDrawers: new Set(),
     expandedContactJobs: new Set(),
     expandedGatedCompanies: new Set(),
+    showAllGated: false,
     edits: loadJson(STORAGE_EDITS, {}),
     knownContacts: new Set(loadJson(STORAGE_KNOWN, []))
   };
@@ -226,8 +227,12 @@
     contactsList: document.getElementById('contacts-list'),
     explorerEmpty: document.getElementById('explorer-empty'),
     gatedSection: document.getElementById('gated-section'),
+    gatedHeading: document.getElementById('gated-heading'),
+    gatedSub: document.getElementById('gated-sub'),
     gatedCount: document.getElementById('gated-count'),
     gatedGrid: document.getElementById('gated-grid'),
+    gatedExpandWrap: document.getElementById('gated-expand-wrap'),
+    btnToggleAllGated: document.getElementById('btn-toggle-all-gated'),
     toast: document.getElementById('toast')
   };
 
@@ -2422,15 +2427,67 @@
     }
   }
 
+  const GATED_PREVIEW_LIMIT = 9;
+
   function renderGatedPortals() {
-    const gated = state.scanResult.gatedCompanies || [];
-    if (!gated.length) {
+    const rawGated = state.scanResult.gatedCompanies || [];
+    if (!rawGated.length) {
       els.gatedSection.hidden = true;
       return;
     }
     els.gatedSection.hidden = false;
-    els.gatedCount.textContent = `${gated.length} ${gated.length === 1 ? 'company' : 'companies'}`;
-    els.gatedGrid.innerHTML = gated.map((g) => {
+
+    const sortedGated = [...rawGated].sort((a, b) => {
+      const aKnown = (a.contacts || []).filter((c) => isKnownContact(c)).length;
+      const bKnown = (b.contacts || []).filter((c) => isKnownContact(c)).length;
+      if (bKnown !== aKnown) return bKnown - aKnown;
+      const aLen = (a.contacts || []).length;
+      const bLen = (b.contacts || []).length;
+      if (bLen !== aLen) return bLen - aLen;
+      return String(a.companyName || '').localeCompare(String(b.companyName || ''));
+    });
+
+    const totalCompanies = sortedGated.length;
+    const totalConnections = sortedGated.reduce((sum, g) => sum + ((g.contacts || []).length), 0);
+    const compWord = totalCompanies === 1 ? 'company' : 'companies';
+    const connWord = totalConnections === 1 ? 'connection' : 'connections';
+
+    if (totalConnections > 0) {
+      if (els.gatedHeading) {
+        els.gatedHeading.textContent = 'Look at all these additional companies where you know people';
+      }
+      if (els.gatedSub) {
+        els.gatedSub.innerHTML =
+          `You have <strong>${totalConnections} 1st-degree ${connWord}</strong> across <strong>${totalCompanies} more ${compWord}</strong> — click any blue name to open them on LinkedIn, or tap <strong>Open board</strong> to browse open roles.`;
+      }
+      els.gatedCount.textContent = `${totalCompanies} ${compWord} · ${totalConnections} ${connWord}`;
+    } else {
+      if (els.gatedHeading) {
+        els.gatedHeading.textContent = 'Additional company career portals to check';
+      }
+      if (els.gatedSub) {
+        els.gatedSub.textContent = 'Tap "Open board" to check open roles directly, or click "See 1st-degree on LinkedIn" to check who you know there.';
+      }
+      els.gatedCount.textContent = `${totalCompanies} ${compWord}`;
+    }
+
+    const displayedGated = state.showAllGated ? sortedGated : sortedGated.slice(0, GATED_PREVIEW_LIMIT);
+    const remainingCompanies = totalCompanies - GATED_PREVIEW_LIMIT;
+
+    if (els.gatedExpandWrap && els.btnToggleAllGated) {
+      if (totalCompanies > GATED_PREVIEW_LIMIT) {
+        els.gatedExpandWrap.hidden = false;
+        els.btnToggleAllGated.textContent = state.showAllGated
+          ? `▴ Show fewer (top ${GATED_PREVIEW_LIMIT} companies)`
+          : totalConnections > 0
+            ? `▾ Show all ${totalCompanies} companies (${totalConnections} total connections)`
+            : `▾ Show all ${totalCompanies} companies (+${remainingCompanies} more)`;
+      } else {
+        els.gatedExpandWrap.hidden = true;
+      }
+    }
+
+    els.gatedGrid.innerHTML = displayedGated.map((g) => {
       const gKey = g.companyKey || g.companyName || '';
       const expanded = state.expandedGatedCompanies.has(gKey);
       const sortedContacts = [...(g.contacts || [])].sort(
@@ -2482,6 +2539,8 @@
     state.filterLocations.clear();
     state.filterStatuses.clear();
     state.hidePassed = false;
+    state.showAllGated = false;
+    state.expandedGatedCompanies.clear();
     state.search = '';
     els.explorerSearch.value = '';
   }
@@ -3127,6 +3186,16 @@
         }
         if (e.target.closest('.gated-contact-link')) {
           trackEvent('linkedin-1st-deg-clicked', 'LinkedIn 1st-Degree Lookup Clicked');
+        }
+      });
+    }
+
+    if (els.btnToggleAllGated) {
+      els.btnToggleAllGated.addEventListener('click', () => {
+        state.showAllGated = !state.showAllGated;
+        renderGatedPortals();
+        if (!state.showAllGated && els.gatedSection) {
+          els.gatedSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
       });
     }

@@ -1944,12 +1944,40 @@ code {
 
 .contact-role-item:last-child { border-bottom: none; }
 
-/* Gated Portals Section */
+/* Gated Portals / Additional Network Treasure Chest Section */
 .gated-card {
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, #60a5fa 26%, var(--border));
   border-radius: var(--radius-lg);
   padding: 20px 22px;
+}
+
+.gated-head {
+  align-items: flex-start;
+  gap: 12px 18px;
+  margin-bottom: 14px;
+}
+
+.gated-sub {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.gated-total-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--emerald-soft) 75%, var(--bg-subtle));
+  color: var(--emerald);
+  border: 1px solid color-mix(in srgb, var(--emerald) 38%, transparent);
 }
 
 .gated-grid {
@@ -1978,36 +2006,56 @@ code {
   font-size: 11.5px;
   line-height: 1.5;
   color: var(--text-muted);
-  margin-top: 2px;
+  margin-top: 3px;
 }
 
 .gated-contact-link {
-  color: var(--text-secondary);
+  color: #60a5fa;
   text-decoration: none;
-  font-weight: 500;
+  font-weight: 600;
   transition: color 130ms ease;
 }
 
 .gated-contact-link:hover {
-  color: #60a5fa;
+  color: #93c5fd;
   text-decoration: underline;
 }
 
 .gated-more-btn {
-  border: none;
+  border: 1px solid rgba(96, 165, 250, 0.32);
   background: rgba(96, 165, 250, 0.14);
-  color: #60a5fa;
+  color: #93c5fd;
   font-size: 11px;
   font-weight: 650;
   padding: 1px 7px;
   border-radius: 999px;
   cursor: pointer;
   margin-left: 2px;
-  transition: background 130ms ease, color 130ms ease;
+  transition: background 130ms ease, color 130ms ease, border-color 130ms ease;
 }
 
 .gated-more-btn:hover {
   background: #0a66c2;
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
+.gated-expand-wrap {
+  margin-top: 14px;
+  display: flex;
+  justify-content: center;
+}
+
+.gated-expand-btn {
+  border-color: color-mix(in srgb, #60a5fa 42%, var(--border));
+  color: #93c5fd;
+  font-weight: 600;
+  padding: 0 18px;
+}
+
+.gated-expand-btn:hover:not(:disabled) {
+  border-color: #60a5fa;
+  background: rgba(10, 102, 194, 0.22);
   color: #ffffff;
 }
 

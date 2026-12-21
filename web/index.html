@@ -15,8 +15,8 @@
   <meta name="twitter:title" content="Stop cold applying. Start WarmHiring." />
   <meta name="twitter:description" content="See which live open jobs you actually qualify for—at companies where someone already knows your name." />
   <meta name="twitter:image" content="https://warmhiring.com/warmhiring-demo-poster.jpg?v=18" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=33" />
-  <link rel="stylesheet" href="/styles.css?v=33" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=34" />
+  <link rel="stylesheet" href="/styles.css?v=34" />
 </head>
 <body>
   <!-- Sticky Navigation -->
@@ -665,24 +665,30 @@
         </div>
       </section>
 
-      <!-- Gated / Manual-Check Portals (Honest Transparency) -->
+      <!-- Additional Network Companies / Custom Portals Treasure Chest -->
       <section class="dash-section" id="gated-section" aria-labelledby="gated-heading" hidden>
         <div class="gated-card">
-          <div class="section-head">
-            <div class="title-with-info">
-              <h2 class="section-title section-title-sm" id="gated-heading">Companies on custom career portals (manual check)</h2>
-              <span class="info-tip">
-                <button type="button" class="info-btn" aria-label="About gated portals" aria-describedby="tip-gated">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                </button>
-                <span class="info-popover" id="tip-gated" role="tooltip">
-                  <strong>Why these are separate:</strong> WarmHiring automatically scans 10 live ATS platforms (including Greenhouse, Ashby, Lever, Workday, SmartRecruiters &amp; Rippling). These remaining companies use custom or login-walled career sites without public JSON feeds—so we list clickable LinkedIn links to your contacts there alongside a direct link to each company's careers board.
+          <div class="section-head gated-head">
+            <div>
+              <div class="title-with-info">
+                <h2 class="section-title section-title-sm" id="gated-heading">Look at all these additional companies where you know people</h2>
+                <span class="info-tip">
+                  <button type="button" class="info-btn" aria-label="About additional network companies" aria-describedby="tip-gated">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                  </button>
+                  <span class="info-popover" id="tip-gated" role="tooltip">
+                    <strong>Why these are listed separately:</strong> WarmHiring automatically scans 10 live public ATS engines above. These additional companies in your network use custom or login-walled career portals without public JSON feeds—so we surface every 1st-degree connection you have there (click any blue name to open them on LinkedIn!) right next to each company's careers page.
+                  </span>
                 </span>
-              </span>
+              </div>
+              <p class="gated-sub" id="gated-sub">Check out all the connections you have at these companies — click any blue name to open them on LinkedIn, or tap <strong>Open board</strong> to browse open roles.</p>
             </div>
-            <span class="section-hint" id="gated-count">0 companies</span>
+            <span class="gated-total-badge" id="gated-count">0 companies</span>
           </div>
           <div class="gated-grid" id="gated-grid"></div>
+          <div class="gated-expand-wrap" id="gated-expand-wrap" hidden>
+            <button type="button" class="btn btn-outline btn-sm gated-expand-btn" id="btn-toggle-all-gated"></button>
+          </div>
         </div>
       </section>
     </div>
@@ -784,9 +790,9 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/site-config.js?v=33"></script>
-  <script src="/videos-data.js?v=33"></script>
-  <script src="/app.js?v=33"></script>
+  <script src="/site-config.js?v=34"></script>
+  <script src="/videos-data.js?v=34"></script>
+  <script src="/app.js?v=34"></script>
   <script data-goatcounter="https://warmhiring.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>

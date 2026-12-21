@@ -15,8 +15,8 @@
   <meta name="twitter:title" content="Stop cold applying. Start WarmHiring." />
   <meta name="twitter:description" content="See which live open jobs you actually qualify for—at companies where someone already knows your name." />
   <meta name="twitter:image" content="https://warmhiring.com/warmhiring-demo-poster.jpg?v=18" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=34" />
-  <link rel="stylesheet" href="/styles.css?v=34" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=35" />
+  <link rel="stylesheet" href="/styles.css?v=35" />
 </head>
 <body>
   <!-- Sticky Navigation -->
@@ -48,7 +48,7 @@
           <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
           <span>Video Guides</span>
         </a>
-        <button type="button" class="progress-badge progress-badge-btn" id="nav-outreach-badge" title="Click to filter to roles &amp; contacts marked Sent or Replied in this scan" hidden>0 contacted</button>
+        <button type="button" class="progress-badge progress-badge-btn" id="nav-outreach-badge" title="Open your personal job search activity &amp; outreach log" hidden>My Activity · 0</button>
         <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-setup" hidden>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
           <span>New scan / Edit</span>
@@ -788,11 +788,80 @@
     </div>
   </div>
 
+  <!-- Personal Job Search Activity & Momentum Modal (100% Browser-Only) -->
+  <div class="video-modal" id="activity-modal" role="dialog" aria-modal="true" aria-labelledby="activity-modal-title" hidden>
+    <div class="video-modal-backdrop" id="activity-modal-backdrop"></div>
+    <div class="video-modal-dialog activity-modal-dialog">
+      <div class="video-modal-head activity-modal-head">
+        <div>
+          <h3 class="video-modal-title" id="activity-modal-title">My Job Search Activity</h3>
+          <p class="video-modal-sub">Saved strictly in your browser — never stored on our servers.</p>
+        </div>
+        <div class="activity-head-actions">
+          <button type="button" class="btn btn-outline btn-xs" id="btn-activity-export-csv">Export CSV</button>
+          <button type="button" class="btn btn-primary btn-xs" id="btn-activity-print-pdf">Download / Print PDF</button>
+          <button type="button" class="icon-btn" id="btn-close-activity" aria-label="Close activity tracker">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="activity-modal-body">
+        <div class="activity-momentum-card">
+          <div class="activity-momentum-top">
+            <div>
+              <strong id="activity-momentum-title">Weekly Warm-Intro Goal: 0 of 5</strong>
+              <span id="activity-momentum-sub">5 real warm intros beat 100 cold applications — log your first action today!</span>
+            </div>
+            <span class="activity-week-pill" id="activity-week-pill">0 / 5 this week</span>
+          </div>
+          <div class="progress-track activity-progress-track">
+            <div class="progress-fill activity-progress-fill" id="activity-momentum-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="activity-kpi-grid">
+          <div class="activity-kpi">
+            <strong id="act-kpi-intros">0</strong>
+            <span>Warm Intros Sent</span>
+          </div>
+          <div class="activity-kpi emerald">
+            <strong id="act-kpi-replies">0</strong>
+            <span>Replies</span>
+          </div>
+          <div class="activity-kpi violet">
+            <strong id="act-kpi-applied">0</strong>
+            <span>Jobs Applied</span>
+          </div>
+          <div class="activity-kpi gold">
+            <strong id="act-kpi-interviews">0</strong>
+            <span>Interviews</span>
+          </div>
+        </div>
+
+        <div class="activity-toolbar">
+          <div class="pill-row" id="activity-filter-pills"></div>
+          <button type="button" class="text-link activity-scan-filter-btn" id="btn-activity-filter-scan" hidden>Filter current scan to my active list →</button>
+        </div>
+
+        <div class="activity-list" id="activity-list"></div>
+
+        <div class="empty-box activity-empty" id="activity-empty" hidden>
+          <p class="empty-title">No outreach or applications logged yet.</p>
+          <p class="empty-sub">Click <strong>Copy + Mark Sent</strong> on any outreach draft—or set a role's status dropdown to <strong>Intro Sent</strong>, <strong>Applied</strong>, <strong>Replied</strong>, or <strong>Interviewing</strong>—and it will show up automatically here and in your downloadable PDF report.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Print-Only PDF Activity Report Sheet -->
+  <section class="activity-print-sheet" id="activity-print-sheet" aria-hidden="true"></section>
+
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/site-config.js?v=34"></script>
-  <script src="/videos-data.js?v=34"></script>
-  <script src="/app.js?v=34"></script>
+  <script src="/site-config.js?v=35"></script>
+  <script src="/videos-data.js?v=35"></script>
+  <script src="/app.js?v=35"></script>
   <script data-goatcounter="https://warmhiring.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>

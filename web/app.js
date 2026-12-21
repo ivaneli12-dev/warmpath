@@ -17,10 +17,15 @@
   const STATUS_OPTIONS = [
     { id: 'to_review', label: 'To review' },
     { id: 'queued', label: 'Queued' },
-    { id: 'sent', label: 'Sent' },
+    { id: 'sent', label: 'Intro Sent' },
     { id: 'replied', label: 'Replied' },
+    { id: 'applied', label: 'Applied' },
+    { id: 'interviewing', label: 'Interviewing' },
     { id: 'pass', label: 'Pass' }
   ];
+
+  const ACTIVE_ACTIVITY_STATUSES = new Set(['sent', 'replied', 'applied', 'interviewing']);
+  const WEEKLY_ACTIVITY_GOAL = 5;
 
   const VIDEO_GUIDES = window.WARMHIRING_VIDEOS || [];
 
@@ -55,6 +60,7 @@
     expandedContactJobs: new Set(),
     expandedGatedCompanies: new Set(),
     showAllGated: false,
+    activityFilter: 'all',
     edits: loadJson(STORAGE_EDITS, {}),
     knownContacts: new Set(loadJson(STORAGE_KNOWN, []))
   };
@@ -233,6 +239,24 @@
     gatedGrid: document.getElementById('gated-grid'),
     gatedExpandWrap: document.getElementById('gated-expand-wrap'),
     btnToggleAllGated: document.getElementById('btn-toggle-all-gated'),
+    activityModal: document.getElementById('activity-modal'),
+    activityModalBackdrop: document.getElementById('activity-modal-backdrop'),
+    btnCloseActivity: document.getElementById('btn-close-activity'),
+    btnActivityExportCsv: document.getElementById('btn-activity-export-csv'),
+    btnActivityPrintPdf: document.getElementById('btn-activity-print-pdf'),
+    activityMomentumTitle: document.getElementById('activity-momentum-title'),
+    activityMomentumSub: document.getElementById('activity-momentum-sub'),
+    activityWeekPill: document.getElementById('activity-week-pill'),
+    activityMomentumFill: document.getElementById('activity-momentum-fill'),
+    actKpiIntros: document.getElementById('act-kpi-intros'),
+    actKpiReplies: document.getElementById('act-kpi-replies'),
+    actKpiApplied: document.getElementById('act-kpi-applied'),
+    actKpiInterviews: document.getElementById('act-kpi-interviews'),
+    activityFilterPills: document.getElementById('activity-filter-pills'),
+    btnActivityFilterScan: document.getElementById('btn-activity-filter-scan'),
+    activityList: document.getElementById('activity-list'),
+    activityEmpty: document.getElementById('activity-empty'),
+    activityPrintSheet: document.getElementById('activity-print-sheet'),
     toast: document.getElementById('toast')
   };
 
@@ -1759,47 +1783,366 @@
     return typeof val === 'string' ? val : (fallback || '');
   }
 
+  function buildActivityMetaFromScan(key) {
+    if (!state.scanResult || !key) return null;
+    const job = (state.scanResult.jobs || []).find((j) => j.id === key);
+    if (job) {
+      const sortedContacts = [...(job.contacts || [])].sort(
+        (a, b) => (isKnownContact(b) ? 1 : 0) - (isKnownContact(a) ? 1 : 0) || (b.warmWeight || 0) - (a.warmWeight || 0)
+      );
+      const topC = sortedContacts[0] || job.primaryContact || null;
+      const liInfo = topC ? contactLinkedInInfo(topC, job.companyName) : { url: '', isDirect: false };
+      return {
+        kind: 'job',
+        companyName: job.companyName || '',
+        jobTitle: job.title || '',
+        jobUrl: safeHttpUrl(job.url),
+        location: job.location || '',
+        fitScore: job.fitScore || 0,
+        contactName: topC?.name || '',
+        contactPosition: topC?.position || '',
+        contactLinkedinUrl: liInfo.url || '',
+        defaultDraft: job.outreach?.directDraft || ''
+      };
+    }
+    const contact = (state.scanResult.contacts || []).find((c) => c.id === key);
+    if (contact) {
+      const topRole = (contact.matchedRoles || [])[0] || null;
+      const liInfo = contactLinkedInInfo(contact, contact.company);
+      return {
+        kind: 'contact',
+        companyName: contact.company || '',
+        jobTitle: topRole?.title || '',
+        jobUrl: safeHttpUrl(topRole?.url),
+        location: topRole?.location || '',
+        fitScore: topRole?.fitScore || contact.bestFitScore || 0,
+        contactName: contact.name || '',
+        contactPosition: contact.position || '',
+        contactLinkedinUrl: liInfo.url || '',
+        defaultDraft: contact.directDraft || ''
+      };
+    }
+    return null;
+  }
+
+  function enrichSavedActivityFromScan() {
+    if (!state.scanResult) return;
+    let changed = false;
+    for (const [key, entry] of Object.entries(state.edits)) {
+      if (!entry || typeof entry !== 'object') continue;
+      if (!entry.meta || !entry.meta.companyName) {
+        const meta = buildActivityMetaFromScan(key);
+        if (meta) {
+          entry.meta = meta;
+          if (!entry.updatedAt && ACTIVE_ACTIVITY_STATUSES.has(entry.status)) {
+            entry.updatedAt = new Date().toISOString();
+          }
+          changed = true;
+        }
+      }
+    }
+    if (changed) {
+      saveJson(STORAGE_EDITS, state.edits);
+    }
+  }
+
   function saveEdit(key, patch) {
-    state.edits[key] = { ...(state.edits[key] || {}), ...patch };
+    const prev = state.edits[key] || {};
+    const freshMeta = buildActivityMetaFromScan(key);
+    const mergedMeta = freshMeta ? { ...(prev.meta || {}), ...freshMeta } : prev.meta;
+    const nowIso = new Date().toISOString();
+    const statusChanged = typeof patch.status === 'string' && patch.status !== prev.status;
+    state.edits[key] = {
+      ...prev,
+      ...patch,
+      ...(mergedMeta ? { meta: mergedMeta } : {}),
+      firstTrackedAt: prev.firstTrackedAt || (statusChanged ? nowIso : prev.firstTrackedAt),
+      updatedAt: statusChanged ? nowIso : (prev.updatedAt || nowIso)
+    };
     saveJson(STORAGE_EDITS, state.edits);
     updateNavContacted();
+  }
+
+  function getActiveActivityItems() {
+    const items = [];
+    for (const [key, entry] of Object.entries(state.edits)) {
+      if (!entry || !ACTIVE_ACTIVITY_STATUSES.has(entry.status)) continue;
+      const meta = entry.meta || buildActivityMetaFromScan(key) || {};
+      items.push({
+        key,
+        status: entry.status,
+        updatedAt: entry.updatedAt || entry.firstTrackedAt || '',
+        note: typeof entry.directDraft === 'string' ? entry.directDraft : (meta.defaultDraft || ''),
+        companyName: meta.companyName || 'Saved Entry',
+        jobTitle: meta.jobTitle || '',
+        jobUrl: safeHttpUrl(meta.jobUrl),
+        location: meta.location || '',
+        fitScore: meta.fitScore || 0,
+        contactName: meta.contactName || '',
+        contactPosition: meta.contactPosition || '',
+        contactLinkedinUrl: safeHttpUrl(meta.contactLinkedinUrl)
+      });
+    }
+    items.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+    return items;
   }
 
   function getScanContactedCounts() {
     if (!state.scanResult) {
       return { jobCount: 0, contactCount: 0, total: 0 };
     }
-    const isContacted = (id) => {
-      const st = getStatus(id);
-      return st === 'sent' || st === 'replied';
-    };
+    const isContacted = (id) => ACTIVE_ACTIVITY_STATUSES.has(getStatus(id));
     const jobCount = (state.scanResult.jobs || []).filter((j) => isContacted(j.id)).length;
     const contactCount = (state.scanResult.contacts || []).filter((c) => isContacted(c.id)).length;
     return { jobCount, contactCount, total: jobCount + contactCount };
   }
 
-  function isContactedFilterActive() {
-    return (
-      state.filterStatuses.size === 2 &&
-      state.filterStatuses.has('sent') &&
-      state.filterStatuses.has('replied')
-    );
-  }
-
   function updateNavContacted() {
     if (!els.navOutreachBadge) return;
-    const { total } = getScanContactedCounts();
-    const active = isContactedFilterActive();
-    els.navOutreachBadge.textContent = active ? `✓ ${total} contacted` : `${total} contacted`;
-    els.navOutreachBadge.classList.toggle('is-active', active);
-    els.navOutreachBadge.setAttribute('aria-pressed', String(active));
-    if (active) {
-      els.navOutreachBadge.title = 'Filtering to your Sent & Replied outreach — click again to show all matches';
-    } else if (total > 0) {
-      els.navOutreachBadge.title = `${total} marked Sent or Replied in this scan — click to filter straight to them`;
-    } else {
-      els.navOutreachBadge.title = 'Outreach tracker: 0 marked Sent or Replied in this scan (click "Copy + Mark Sent" on any draft to track it)';
+    const allActive = getActiveActivityItems();
+    const total = allActive.length;
+    const dashboardOpen = Boolean(state.scanResult && els.resultsDashboard && !els.resultsDashboard.hidden);
+    els.navOutreachBadge.hidden = !(dashboardOpen || total > 0);
+    els.navOutreachBadge.textContent = `My Activity · ${total}`;
+    els.navOutreachBadge.title = total > 0
+      ? `View your ${total} logged warm intros & applications (saved locally in your browser)`
+      : 'Open your personal job search activity & momentum tracker';
+  }
+
+  function formatShortDate(iso) {
+    if (!iso) return 'Logged';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return 'Logged';
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  }
+
+  function statusLabel(id) {
+    return STATUS_OPTIONS.find((s) => s.id === id)?.label || id;
+  }
+
+  function renderActivityModal() {
+    if (!els.activityModal) return;
+    const items = getActiveActivityItems();
+    const nowMs = Date.now();
+    const weekAgoMs = nowMs - 7 * 24 * 3600 * 1000;
+    const weeklyCount = items.filter((it) => {
+      if (!it.updatedAt) return true;
+      const t = new Date(it.updatedAt).getTime();
+      return !Number.isNaN(t) && t >= weekAgoMs;
+    }).length;
+
+    const introsCount = items.filter((it) => it.status === 'sent' || it.status === 'replied' || (it.status === 'interviewing' && it.contactName)).length;
+    const repliesCount = items.filter((it) => it.status === 'replied').length;
+    const appliedCount = items.filter((it) => it.status === 'applied').length;
+    const interviewsCount = items.filter((it) => it.status === 'interviewing').length;
+    const companiesSet = new Set(items.map((it) => it.companyName).filter(Boolean));
+
+    if (els.actKpiIntros) els.actKpiIntros.textContent = String(introsCount);
+    if (els.actKpiReplies) els.actKpiReplies.textContent = String(repliesCount);
+    if (els.actKpiApplied) els.actKpiApplied.textContent = String(appliedCount);
+    if (els.actKpiInterviews) els.actKpiInterviews.textContent = String(interviewsCount);
+
+    const pct = Math.min(100, Math.round((weeklyCount / WEEKLY_ACTIVITY_GOAL) * 100));
+    if (els.activityMomentumFill) els.activityMomentumFill.style.width = `${pct}%`;
+    if (els.activityWeekPill) els.activityWeekPill.textContent = `${weeklyCount} / ${WEEKLY_ACTIVITY_GOAL} this week`;
+    if (els.activityMomentumTitle && els.activityMomentumSub) {
+      if (weeklyCount === 0) {
+        els.activityMomentumTitle.textContent = `Weekly Momentum Goal: 0 of ${WEEKLY_ACTIVITY_GOAL} actions`;
+        els.activityMomentumSub.textContent = '5 warm intros beat 100 cold applications — log your first warm message or application today!';
+      } else if (weeklyCount < WEEKLY_ACTIVITY_GOAL) {
+        els.activityMomentumTitle.textContent = `Great momentum: ${weeklyCount} of ${WEEKLY_ACTIVITY_GOAL} weekly actions logged!`;
+        els.activityMomentumSub.textContent = `Across ${companiesSet.size} ${companiesSet.size === 1 ? 'company' : 'companies'} so far — ${WEEKLY_ACTIVITY_GOAL - weeklyCount} more this week to hit your target.`;
+      } else {
+        els.activityMomentumTitle.textContent = `Weekly goal crushed — ${weeklyCount} actions logged this week!`;
+        els.activityMomentumSub.textContent = `You've reached ${companiesSet.size} ${companiesSet.size === 1 ? 'company' : 'companies'}. Keep following up on your warm conversations!`;
+      }
     }
+
+    const filterTabs = [
+      { id: 'all', label: `All (${items.length})` },
+      { id: 'sent', label: `Intro Sent (${items.filter((i) => i.status === 'sent').length})` },
+      { id: 'replied', label: `Replied (${repliesCount})` },
+      { id: 'applied', label: `Applied (${appliedCount})` },
+      { id: 'interviewing', label: `Interviewing (${interviewsCount})` }
+    ];
+    if (els.activityFilterPills) {
+      els.activityFilterPills.innerHTML = filterTabs.map((t) => `
+        <button type="button" class="pill${state.activityFilter === t.id ? ' active' : ''}" data-act-filter="${t.id}">${esc(t.label)}</button>
+      `).join('');
+    }
+
+    if (els.btnActivityFilterScan) {
+      const scanCounts = getScanContactedCounts();
+      els.btnActivityFilterScan.hidden = !(state.scanResult && scanCounts.total > 0);
+      if (scanCounts.total > 0) {
+        els.btnActivityFilterScan.textContent = `Filter current scan to my ${scanCounts.total} active ${scanCounts.total === 1 ? 'item' : 'items'} →`;
+      }
+    }
+
+    const filtered = state.activityFilter === 'all'
+      ? items
+      : items.filter((it) => it.status === state.activityFilter);
+
+    if (!filtered.length) {
+      if (els.activityList) els.activityList.innerHTML = '';
+      if (els.activityEmpty) {
+        els.activityEmpty.hidden = false;
+        const tEl = els.activityEmpty.querySelector('.empty-title');
+        if (tEl) {
+          tEl.textContent = items.length === 0
+            ? 'No outreach or applications logged yet.'
+            : `No items currently marked "${statusLabel(state.activityFilter)}".`;
+        }
+      }
+      return;
+    }
+
+    if (els.activityEmpty) els.activityEmpty.hidden = true;
+    if (els.activityList) {
+      els.activityList.innerHTML = filtered.map((it) => {
+        const roleHtml = it.jobTitle
+          ? (it.jobUrl
+              ? `<a class="activity-role" href="${esc(it.jobUrl)}" target="_blank" rel="noopener noreferrer">${esc(it.jobTitle)} ↗</a>`
+              : `<div class="activity-role">${esc(it.jobTitle)}</div>`)
+          : '';
+        const contactHtml = it.contactName
+          ? `<div class="activity-contact-line">Contact: ${
+              it.contactLinkedinUrl
+                ? `<a class="gated-contact-link" href="${esc(it.contactLinkedinUrl)}" target="_blank" rel="noopener noreferrer">${esc(it.contactName)} ↗</a>`
+                : `<strong>${esc(it.contactName)}</strong>`
+            }${it.contactPosition ? ` · ${esc(it.contactPosition)}` : ''}</div>`
+          : '';
+        const noteTrim = (it.note || '').trim();
+        return `
+          <div class="activity-row">
+            <div class="activity-row-main">
+              <div class="activity-row-top">
+                <span class="activity-company">${esc(it.companyName)}</span>
+                ${it.fitScore ? `<span class="fit-pill strong">${it.fitScore}% fit</span>` : ''}
+                ${it.location ? `<span class="meta-badge">${esc(it.location)}</span>` : ''}
+                <span class="activity-date">${esc(formatShortDate(it.updatedAt))}</span>
+              </div>
+              ${roleHtml}
+              ${contactHtml}
+              ${noteTrim ? `<div class="activity-note">${esc(noteTrim)}</div>` : ''}
+            </div>
+            <div class="activity-row-controls">
+              <select class="status-select" data-activity-status="${esc(it.key)}" data-status="${esc(it.status)}" aria-label="Update status">
+                ${STATUS_OPTIONS.map((o) => `<option value="${o.id}"${o.id === it.status ? ' selected' : ''}>${o.label}</option>`).join('')}
+              </select>
+              <button type="button" class="activity-remove-btn" data-activity-remove="${esc(it.key)}" title="Remove from activity log" aria-label="Remove from activity log">×</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  function openActivityModal() {
+    if (!els.activityModal) return;
+    enrichSavedActivityFromScan();
+    renderActivityModal();
+    els.activityModal.hidden = false;
+    trackEvent('activity-tracker-opened', 'Personal Activity Tracker Opened');
+  }
+
+  function closeActivityModal() {
+    if (els.activityModal) els.activityModal.hidden = true;
+  }
+
+  function exportActivityCsv() {
+    const items = getActiveActivityItems();
+    if (!items.length) {
+      showToast('Log at least one Intro Sent or Applied role before exporting');
+      return;
+    }
+    const header = ['Date', 'Status', 'Company', 'Role', 'Location', 'Fit %', 'Contact', 'Contact Title', 'Contact LinkedIn', 'Job URL', 'Outreach Message'];
+    const lines = [header.map(csvCell).join(',')];
+    for (const it of items) {
+      lines.push([
+        formatShortDate(it.updatedAt),
+        statusLabel(it.status),
+        it.companyName,
+        it.jobTitle,
+        it.location,
+        it.fitScore ? `${it.fitScore}%` : '',
+        it.contactName,
+        it.contactPosition,
+        it.contactLinkedinUrl,
+        it.jobUrl,
+        it.note
+      ].map(csvCell).join(','));
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    downloadFile(`warmhiring-my-activity-${today}.csv`, lines.join('\n'), 'text/csv;charset=utf-8');
+    trackEvent('activity-exported-csv', 'Exported Personal Activity CSV');
+    showToast(`Exported ${items.length} logged ${items.length === 1 ? 'action' : 'actions'} to CSV`);
+  }
+
+  function printActivityPdf() {
+    const items = getActiveActivityItems();
+    if (!items.length) {
+      showToast('Log at least one Intro Sent or Applied role before downloading a PDF report');
+      return;
+    }
+    if (!els.activityPrintSheet) return;
+    const candidate = state.profile?.candidateName || loadJson(STORAGE_PROFILE_PREFS, null)?.candidateName || '';
+    const dateLabel = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+    const introsCount = items.filter((it) => it.status === 'sent' || it.status === 'replied' || (it.status === 'interviewing' && it.contactName)).length;
+    const repliesCount = items.filter((it) => it.status === 'replied').length;
+    const appliedCount = items.filter((it) => it.status === 'applied').length;
+    const interviewsCount = items.filter((it) => it.status === 'interviewing').length;
+    const companiesCount = new Set(items.map((it) => it.companyName).filter(Boolean)).size;
+
+    els.activityPrintSheet.innerHTML = `
+      <div class="ap-head">
+        <div>
+          <h1>WarmHiring — Job Search &amp; Warm Outreach Activity Log</h1>
+          <p>${candidate ? `Prepared for ${esc(candidate)} · ` : ''}Generated locally on ${esc(dateLabel)} · warmhiring.com</p>
+        </div>
+      </div>
+      <div class="ap-kpis">
+        <div class="ap-kpi"><strong>${items.length}</strong><span>Total Actions</span></div>
+        <div class="ap-kpi"><strong>${introsCount}</strong><span>Warm Intros</span></div>
+        <div class="ap-kpi"><strong>${repliesCount}</strong><span>Replies</span></div>
+        <div class="ap-kpi"><strong>${appliedCount}</strong><span>Jobs Applied</span></div>
+        <div class="ap-kpi"><strong>${interviewsCount}</strong><span>Interviews (${companiesCount} cos)</span></div>
+      </div>
+      <table class="ap-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Status</th>
+            <th>Company</th>
+            <th>Role</th>
+            <th>1st-Degree Contact</th>
+            <th>Outreach Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map((it) => `
+            <tr>
+              <td>${esc(formatShortDate(it.updatedAt))}</td>
+              <td><strong>${esc(statusLabel(it.status))}</strong></td>
+              <td>${esc(it.companyName)}</td>
+              <td>${esc(it.jobTitle || '—')}${it.location ? `<br><small>${esc(it.location)}</small>` : ''}</td>
+              <td>${esc(it.contactName || '—')}${it.contactPosition ? `<br><small>${esc(it.contactPosition)}</small>` : ''}</td>
+              <td>${esc(it.note || '—')}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+
+    trackEvent('activity-printed-pdf', 'Printed Personal Activity PDF');
+    document.body.classList.add('printing-activity');
+    const cleanup = () => {
+      document.body.classList.remove('printing-activity');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+    setTimeout(cleanup, 1200);
   }
 
   function renderDashboardActionBar() {
@@ -1899,6 +2242,7 @@
   // Dashboard Rendering
   function renderDashboard() {
     if (!state.scanResult) return;
+    enrichSavedActivityFromScan();
     renderDashboardActionBar();
     renderMobileChrome();
     updateNavContacted();
@@ -3064,27 +3408,56 @@
     els.btnEmptyReset.addEventListener('click', () => { resetExplorerFilters(); renderDashboard(); });
 
     if (els.navOutreachBadge) {
-      els.navOutreachBadge.addEventListener('click', () => {
+      els.navOutreachBadge.addEventListener('click', openActivityModal);
+    }
+    if (els.btnCloseActivity) els.btnCloseActivity.addEventListener('click', closeActivityModal);
+    if (els.activityModalBackdrop) els.activityModalBackdrop.addEventListener('click', closeActivityModal);
+    if (els.btnActivityExportCsv) els.btnActivityExportCsv.addEventListener('click', exportActivityCsv);
+    if (els.btnActivityPrintPdf) els.btnActivityPrintPdf.addEventListener('click', printActivityPdf);
+    if (els.activityFilterPills) {
+      els.activityFilterPills.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-act-filter]');
+        if (!btn) return;
+        state.activityFilter = btn.dataset.actFilter;
+        renderActivityModal();
+      });
+    }
+    if (els.activityList) {
+      els.activityList.addEventListener('change', (e) => {
+        const sel = e.target.closest('[data-activity-status]');
+        if (!sel) return;
+        saveEdit(sel.dataset.activityStatus, { status: sel.value });
+        sel.dataset.status = sel.value;
+        renderActivityModal();
+        if (state.scanResult) {
+          renderExplorerControls();
+          renderExplorerContent();
+        }
+      });
+      els.activityList.addEventListener('click', (e) => {
+        const rmBtn = e.target.closest('[data-activity-remove]');
+        if (!rmBtn) return;
+        const key = rmBtn.dataset.activityRemove;
+        saveEdit(key, { status: 'to_review' });
+        renderActivityModal();
+        if (state.scanResult) {
+          renderExplorerControls();
+          renderExplorerContent();
+        }
+      });
+    }
+    if (els.btnActivityFilterScan) {
+      els.btnActivityFilterScan.addEventListener('click', () => {
         if (!state.scanResult) return;
-        // Ensure results view is visible if user had toggled Setup open
+        closeActivityModal();
         if (els.resultsDashboard.hidden) {
           els.setupWorkspace.hidden = true;
           els.resultsDashboard.hidden = false;
           els.btnToggleSetup.querySelector('span').textContent = 'New scan / Edit';
         }
-        if (isContactedFilterActive()) {
-          state.filterStatuses.clear();
-          renderDashboard();
-          showToast('Showing all matched roles');
-          return;
-        }
-        const { jobCount, contactCount, total } = getScanContactedCounts();
-        if (total === 0) {
-          showToast('0 contacted in this scan — click "Copy + Mark Sent" on any outreach draft (or set status to Sent) to track your intros!');
-          return;
-        }
+        const { jobCount, contactCount } = getScanContactedCounts();
         state.fitTab = 'all';
-        state.filterStatuses = new Set(['sent', 'replied']);
+        state.filterStatuses = new Set(['sent', 'replied', 'applied', 'interviewing']);
         if (jobCount === 0 && contactCount > 0) {
           state.viewMode = 'contacts';
           setMobileTab('contacts', false);
@@ -3095,7 +3468,7 @@
         renderDashboard();
         const expEl = document.getElementById('explorer-section');
         if (expEl) expEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        showToast(`Filtering to ${total} contacted — click "${total} contacted" again to show all`);
+        showToast('Filtered current scan to your active outreach & applications');
       });
     }
 
@@ -3385,8 +3758,9 @@
       clearSavedScan();
       state.edits = {};
       state.knownContacts = new Set();
+      updateNavContacted();
+      closeActivityModal();
       if (state.scanResult) {
-        updateNavContacted();
         renderExplorerControls();
         renderExplorerContent();
       }
@@ -3408,6 +3782,7 @@
       if (e.key === 'Escape') {
         closeVideoModal();
         closePrivacyModal();
+        closeActivityModal();
         closeMobileFilters();
         els.exportDropdown.classList.remove('open');
         document.querySelectorAll('.info-tip.is-open').forEach((el) => el.classList.remove('is-open'));
@@ -3423,6 +3798,7 @@
     initInfoTips();
     bindEvents();
     renderResumeBanner();
+    updateNavContacted();
     try {
       const [tracksRes, packsRes] = await Promise.all([
         fetch('/api/tracks'),

@@ -53,6 +53,7 @@
     sortBy: 'fit',
     openDrawers: new Set(),
     expandedContactJobs: new Set(),
+    expandedGatedCompanies: new Set(),
     edits: loadJson(STORAGE_EDITS, {}),
     knownContacts: new Set(loadJson(STORAGE_KNOWN, []))
   };
@@ -2430,13 +2431,40 @@
     els.gatedSection.hidden = false;
     els.gatedCount.textContent = `${gated.length} ${gated.length === 1 ? 'company' : 'companies'}`;
     els.gatedGrid.innerHTML = gated.map((g) => {
-      const names = (g.contacts || []).slice(0, 2).map((c) => c.name).join(', ');
-      const extra = (g.contacts || []).length > 2 ? ` +${g.contacts.length - 2}` : '';
+      const gKey = g.companyKey || g.companyName || '';
+      const expanded = state.expandedGatedCompanies.has(gKey);
+      const sortedContacts = [...(g.contacts || [])].sort(
+        (a, b) => (isKnownContact(b) ? 1 : 0) - (isKnownContact(a) ? 1 : 0) || (b.warmWeight || 0) - (a.warmWeight || 0)
+      );
+      const visible = expanded ? sortedContacts : sortedContacts.slice(0, 2);
+      const hiddenCount = sortedContacts.length - visible.length;
+
+      const contactsLinksHtml = visible.map((c) => {
+        const liInfo = contactLinkedInInfo(c, g.companyName);
+        const label = isKnownContact(c) ? `★ ${esc(c.name)}` : esc(c.name);
+        if (!liInfo.url) return `<span>${label}</span>`;
+        const title = liInfo.isDirect
+          ? `Open ${c.name}'s LinkedIn profile`
+          : `Find ${c.name} (${g.companyName}) on LinkedIn`;
+        return `<a class="gated-contact-link" href="${esc(liInfo.url)}" target="_blank" rel="noopener noreferrer" title="${esc(title)}">${label} ↗</a>`;
+      }).join(', ');
+
+      let toggleBtnHtml = '';
+      if (hiddenCount > 0) {
+        toggleBtnHtml = ` <button type="button" class="gated-more-btn" data-expand-gated="${esc(gKey)}">+${hiddenCount} more</button>`;
+      } else if (expanded && sortedContacts.length > 2) {
+        toggleBtnHtml = ` <button type="button" class="gated-more-btn" data-expand-gated="${esc(gKey)}">Show fewer</button>`;
+      }
+
+      const contactsLine = sortedContacts.length
+        ? `Contacts: ${contactsLinksHtml}${toggleBtnHtml}`
+        : `<a class="gated-contact-link" href="${esc(companyFirstDegreeUrl(g.companyName))}" target="_blank" rel="noopener noreferrer">See 1st-degree on LinkedIn ↗</a>`;
+
       return `
-        <div class="gated-item">
-          <div style="min-width:0;">
+        <div class="gated-item${expanded ? ' is-expanded' : ''}">
+          <div style="min-width:0; flex:1;">
             <div class="gated-name">${esc(g.companyName)}</div>
-            <div class="gated-contacts">Contacts: ${esc(names + extra)}</div>
+            <div class="gated-contacts">${contactsLine}</div>
           </div>
           ${safeHttpUrl(g.boardUrl)
             ? `<a class="btn btn-xs btn-outline" href="${esc(safeHttpUrl(g.boardUrl))}" target="_blank" rel="noopener noreferrer">Open board ↗</a>`
@@ -3086,6 +3114,22 @@
         showToast('Copied outreach draft & marked Sent');
       }
     });
+
+    if (els.gatedGrid) {
+      els.gatedGrid.addEventListener('click', (e) => {
+        const moreBtn = e.target.closest('[data-expand-gated]');
+        if (moreBtn) {
+          const gKey = moreBtn.dataset.expandGated;
+          if (state.expandedGatedCompanies.has(gKey)) state.expandedGatedCompanies.delete(gKey);
+          else state.expandedGatedCompanies.add(gKey);
+          renderGatedPortals();
+          return;
+        }
+        if (e.target.closest('.gated-contact-link')) {
+          trackEvent('linkedin-1st-deg-clicked', 'LinkedIn 1st-Degree Lookup Clicked');
+        }
+      });
+    }
 
     exp.addEventListener('input', (e) => {
       const ta = e.target.closest('[data-draft-edit]');

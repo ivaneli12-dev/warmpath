@@ -231,6 +231,10 @@ KNOWN_ATS_BOARDS: Dict[str, Tuple[str, str]] = {
     "docusign": ("workday", "docusign|wd1|docusign"),
     "comcast": ("workday", "comcast|wd115|Comcast_Careers"),
     "comcast advertising / effectv": ("workday", "comcast|wd115|Comcast_Careers"),
+    "yahoo": ("workday", "ouryahoo|wd5|careers"),
+    "yahoo!": ("workday", "ouryahoo|wd5|careers"),
+    "baker hughes": ("workday", "bakerhughes|wd5|BakerHughes"),
+    "baker hughes a ge": ("workday", "bakerhughes|wd5|BakerHughes"),
     # Finance, Banking & Insurance
     "capital one": ("workday", "capitalone|wd12|Capital_One"),
     "wells fargo": ("workday", "wf|wd1|WellsFargoJobs"),
@@ -590,49 +594,54 @@ async def _fetch_workday(
                 if idx > 0:
                     await asyncio.sleep(0.35)
                 payload = {"appliedFacets": {}, "limit": 20, "offset": 0, "searchText": q}
-                async with session.post(api_url, json=payload, headers=headers, timeout=aiohttp.ClientTimeout(total=10)) as resp:
-                    if resp.status == 429:
-                        # Stop politely if Workday CDN rate-limits this IP
-                        break
-                    if resp.status != 200:
-                        if not any_ok:
-                            return None
-                        continue
-                    data = await resp.json(content_type=None)
-                    if not isinstance(data, dict):
-                        continue
-                    any_ok = True
-                    postings = data.get("jobPostings") or []
-                    total = int(data.get("total") or 0)
-                    for p in postings:
-                        title = (p.get("title") or "").strip()
-                        ext_path = (p.get("externalPath") or "").strip()
-                        if not title or not ext_path or ext_path in seen_paths:
+                for attempt in range(2):
+                    async with session.post(api_url, json=payload, headers=headers, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                        if resp.status == 429 and attempt == 0 and not any_ok:
+                            await asyncio.sleep(1.4)
                             continue
-                        seen_paths.add(ext_path)
-                        job_url = f"https://{tenant}.{wd}.myworkdayjobs.com/en-US/{site}{ext_path}"
-                        loc = (p.get("locationsText") or "").strip() or "United States"
-                        bullets = p.get("bulletFields") or []
-                        req_id = bullets[0] if bullets else ""
-                        posted = (p.get("postedOn") or "").strip()
-                        desc_bits = [title, f"Location: {loc}."]
-                        if q:
-                            desc_bits.append(f"Matched search domain: {q}.")
-                        if posted:
-                            desc_bits.append(f"Posted: {posted}.")
-                        if req_id:
-                            desc_bits.append(f"Req ID: {req_id}.")
-                        jobs.append({
-                            "id": f"wd-{tenant}-{hashlib.md5(ext_path.encode()).hexdigest()[:10]}",
-                            "title": title,
-                            "url": job_url,
-                            "location": loc,
-                            "department": "",
-                            "description": " ".join(desc_bits),
-                            "atsType": "workday",
-                        })
-                    # If the entire board is small (<= 20 jobs), no need for extra queries
-                    if q == "" and total <= 20:
+                        if resp.status == 429:
+                            # Stop politely if Workday CDN still rate-limits this IP
+                            return (board_url, jobs) if any_ok else None
+                        if resp.status != 200:
+                            if not any_ok:
+                                return None
+                            break
+                        data = await resp.json(content_type=None)
+                        if not isinstance(data, dict):
+                            break
+                        any_ok = True
+                        postings = data.get("jobPostings") or []
+                        total = int(data.get("total") or 0)
+                        for p in postings:
+                            title = (p.get("title") or "").strip()
+                            ext_path = (p.get("externalPath") or "").strip()
+                            if not title or not ext_path or ext_path in seen_paths:
+                                continue
+                            seen_paths.add(ext_path)
+                            job_url = f"https://{tenant}.{wd}.myworkdayjobs.com/en-US/{site}{ext_path}"
+                            loc = (p.get("locationsText") or "").strip() or "United States"
+                            bullets = p.get("bulletFields") or []
+                            req_id = bullets[0] if bullets else ""
+                            posted = (p.get("postedOn") or "").strip()
+                            desc_bits = [title, f"Location: {loc}."]
+                            if q:
+                                desc_bits.append(f"Matched search domain: {q}.")
+                            if posted:
+                                desc_bits.append(f"Posted: {posted}.")
+                            if req_id:
+                                desc_bits.append(f"Req ID: {req_id}.")
+                            jobs.append({
+                                "id": f"wd-{tenant}-{hashlib.md5(ext_path.encode()).hexdigest()[:10]}",
+                                "title": title,
+                                "url": job_url,
+                                "location": loc,
+                                "department": "",
+                                "description": " ".join(desc_bits),
+                                "atsType": "workday",
+                            })
+                        # If the entire board is small (<= 20 jobs), no need for extra queries
+                        if q == "" and total <= 20:
+                            return board_url, jobs
                         break
         if not any_ok:
             return None
@@ -888,7 +897,7 @@ COMPANY_PACK_SPECS: List[Dict[str, Any]] = [
             ("Reddit", "reddit"), ("Pinterest", "pinterest"), ("Roku", "roku"),
             ("Vox Media", "vox media"), ("New York Times", "new york times"),
             ("NBCUniversal", "nbcuniversal"), ("Spotify", "spotify"), ("Netflix", "netflix"),
-            ("Twitch", "twitch"), ("Adobe", "adobe"),
+            ("Twitch", "twitch"), ("Yahoo", "yahoo"), ("Adobe", "adobe"),
         ],
     },
     {
@@ -1056,7 +1065,7 @@ async def fetch_company_jobs(
 
     if not force_refresh:
         cached = cache.get_company_jobs(cache_key)
-        if cached is not None:
+        if cached is not None and not (known and cached.get("status") != "ok"):
             cached["companyKey"] = company_key
             return cached
 

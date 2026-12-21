@@ -267,6 +267,25 @@
     }
   }
 
+  function contactLinkedInInfo(contact, fallbackCompany = '') {
+    const direct = safeHttpUrl(contact?.linkedinUrl);
+    if (direct) {
+      return { url: direct, isDirect: true };
+    }
+    const query = `${contact?.name || ''} ${contact?.company || fallbackCompany || ''}`.trim();
+    if (!query) return { url: '', isDirect: false };
+    return {
+      url: `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(query)}`,
+      isDirect: false
+    };
+  }
+
+  function companyFirstDegreeUrl(companyName) {
+    const name = String(companyName || '').trim();
+    if (!name) return 'https://www.linkedin.com/mynetwork/invite-connect/connections/';
+    return `https://www.linkedin.com/search/results/people/?network=%5B%22F%22%5D&keywords=${encodeURIComponent(name)}`;
+  }
+
   let toastTimer = null;
   function showToast(msg) {
     els.toast.textContent = msg;
@@ -2166,11 +2185,15 @@
         const contactsHtml = visibleContacts.map((c) => {
           const cKey = contactKey(c);
           const known = isKnownContact(c);
+          const liInfo = contactLinkedInInfo(c, j.companyName);
+          const liTitle = liInfo.isDirect
+            ? `Open ${c.name}'s LinkedIn profile`
+            : `Find ${c.name} (${c.company || j.companyName}) on LinkedIn`;
           return `
             <div class="contact-mini${known ? ' is-known' : ''}">
               <div style="min-width:0; flex:1;">
-                ${safeHttpUrl(c.linkedinUrl)
-                  ? `<a class="contact-mini-name" href="${esc(safeHttpUrl(c.linkedinUrl))}" target="_blank" rel="noopener noreferrer">${esc(c.name)}</a>`
+                ${liInfo.url
+                  ? `<a class="contact-mini-name contact-mini-link" href="${esc(liInfo.url)}" target="_blank" rel="noopener noreferrer" title="${esc(liTitle)}">${esc(c.name)} ↗</a>`
                   : `<div class="contact-mini-name">${esc(c.name)}</div>`}
                 <div class="contact-mini-pos">${esc(c.position)}</div>
                 <label class="know-check-label${known ? ' checked' : ''}" title="Mark if you personally know this contact and they would vouch for you">
@@ -2183,7 +2206,7 @@
           `;
         }).join('');
 
-        const liFirstDegUrl = `https://www.linkedin.com/search/results/people/?network=%5B%22F%22%5D&keywords=${encodeURIComponent(j.companyName)}`;
+        const liFirstDegUrl = companyFirstDegreeUrl(j.companyName);
         const warmPathInnerHtml = sortedContacts.length > 0
           ? `
               <div class="warm-path-head">
@@ -2332,6 +2355,11 @@
         const directText = getDraft(c.id, 'directDraft', c.directDraft);
         const cKey = contactKey(c);
         const known = isKnownContact(c);
+        const liInfo = contactLinkedInInfo(c, c.company);
+        const liFirstDegUrl = companyFirstDegreeUrl(c.company);
+        const liTitle = liInfo.isDirect
+          ? `Open ${c.name}'s LinkedIn profile`
+          : `Find ${c.name} at ${c.company} on LinkedIn`;
         const rolesHtml = (c.matchedRoles || []).length
           ? (c.matchedRoles || []).slice(0, 4).map((r) => `
               <div class="contact-role-item">
@@ -2347,15 +2375,18 @@
           <article class="contact-card">
             <div class="contact-card-head">
               <div>
-                ${safeHttpUrl(c.linkedinUrl)
-                  ? `<a class="contact-mini-name" style="font-size:15px;" href="${esc(safeHttpUrl(c.linkedinUrl))}" target="_blank" rel="noopener noreferrer">${esc(c.name)} ↗</a>`
+                ${liInfo.url
+                  ? `<a class="contact-mini-name contact-mini-link" style="font-size:15px;" href="${esc(liInfo.url)}" target="_blank" rel="noopener noreferrer" title="${esc(liTitle)}">${esc(c.name)} ↗</a>`
                   : `<div class="contact-mini-name" style="font-size:15px;">${esc(c.name)}</div>`}
                 <div style="font-size:13px; font-weight:600; margin-top:2px;">${esc(c.company)}</div>
                 <div class="contact-mini-pos">${esc(c.position)}</div>
-                <label class="know-check-label${known ? ' checked' : ''}" style="margin-top:6px;">
-                  <input type="checkbox" data-know-contact="${esc(cKey)}" ${known ? 'checked' : ''} />
-                  <span>${known ? '★ Know personally' : 'Know personally'}</span>
-                </label>
+                <div class="contact-card-links">
+                  <label class="know-check-label${known ? ' checked' : ''}">
+                    <input type="checkbox" data-know-contact="${esc(cKey)}" ${known ? 'checked' : ''} />
+                    <span>${known ? '★ Know personally' : 'Know personally'}</span>
+                  </label>
+                  <a class="li-verify-link" href="${esc(liFirstDegUrl)}" target="_blank" rel="noopener noreferrer">Verify 1st-degree at ${esc(c.company)} on LinkedIn ↗</a>
+                </div>
               </div>
               <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
                 <span class="ctype-badge ctype-${esc(c.contactType)}">${esc(CTYPE_LABELS[c.contactType] || 'Contact')}</span>
@@ -2379,6 +2410,9 @@
               <div class="draft-foot">
                 <button type="button" class="btn btn-xs btn-outline" data-copy-key="${esc(c.id)}:directDraft">Copy</button>
                 <button type="button" class="btn btn-xs btn-primary" data-copy-sent="${esc(c.id)}:directDraft">Copy + Mark Sent</button>
+                ${liInfo.url
+                  ? `<a class="btn btn-xs btn-outline contact-li-open-btn" href="${esc(liInfo.url)}" target="_blank" rel="noopener noreferrer">${liInfo.isDirect ? 'Open LinkedIn ↗' : `Find ${c.firstName ? `${esc(c.firstName)} ` : ''}on LinkedIn ↗`}</a>`
+                  : ''}
               </div>
             </div>
           </article>
@@ -3020,7 +3054,7 @@
         return;
       }
 
-      const liBtn = e.target.closest('.li-lookup-btn, .li-verify-link');
+      const liBtn = e.target.closest('.li-lookup-btn, .li-verify-link, .contact-li-open-btn');
       if (liBtn) {
         trackEvent('linkedin-1st-deg-clicked', 'LinkedIn 1st-Degree Lookup Clicked');
         return;

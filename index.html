@@ -3,9 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WarmHiring — Resume-to-Network Job Matcher</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=19" />
-  <link rel="stylesheet" href="/styles.css?v=19" />
+  <title>WarmHiring — Stop Cold Applying. Start WarmHiring.</title>
+  <meta name="description" content="Stop cold applying. Start WarmHiring. See which live open jobs you actually qualify for—at companies where someone already knows your name." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="WarmHiring" />
+  <meta property="og:url" content="https://warmhiring.com/" />
+  <meta property="og:title" content="Stop cold applying. Start WarmHiring." />
+  <meta property="og:description" content="See which live open jobs you actually qualify for—at companies where someone already knows your name. Free, zero login, never stored." />
+  <meta property="og:image" content="https://warmhiring.com/warmhiring-demo-poster.jpg?v=18" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Stop cold applying. Start WarmHiring." />
+  <meta name="twitter:description" content="See which live open jobs you actually qualify for—at companies where someone already knows your name." />
+  <meta name="twitter:image" content="https://warmhiring.com/warmhiring-demo-poster.jpg?v=18" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=33" />
+  <link rel="stylesheet" href="/styles.css?v=33" />
 </head>
 <body>
   <!-- Sticky Navigation -->
@@ -33,7 +44,11 @@
       </div>
 
       <div class="nav-right">
-        <span class="progress-badge" id="nav-outreach-badge" hidden>0 contacted</span>
+        <a href="/videos" class="btn btn-outline btn-sm nav-videos-btn" id="btn-open-video-guides-nav" data-videos-page-link title="Watch quick WarmHiring video guides">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <span>Video Guides</span>
+        </a>
+        <button type="button" class="progress-badge progress-badge-btn" id="nav-outreach-badge" title="Click to filter to roles &amp; contacts marked Sent or Replied in this scan" hidden>0 contacted</button>
         <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-setup" hidden>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
           <span>New scan / Edit</span>
@@ -62,18 +77,18 @@
           <span>10 Live ATS Engines · Greenhouse · Ashby · Lever · Workday · Workable · BambooHR · Rippling · SmartRecruiters</span>
         </div>
         <div class="title-with-info centered-title">
-          <h1 class="hero-h1">See which open jobs in your network you actually qualify for.</h1>
+          <h1 class="hero-h1">Stop cold applying. Start WarmHiring.</h1>
           <span class="info-tip">
             <button type="button" class="info-btn" aria-label="About WarmHiring" aria-describedby="tip-app">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
             </button>
             <span class="info-popover" id="tip-app" role="tooltip">
-              <strong>How WarmHiring works:</strong> Upload your resume (PDF/DOCX/TXT) and LinkedIn <em>Connections.csv</em>. WarmHiring queries live company job boards across your 1st-degree network, compares <em>open roles meeting your criteria</em> vs. <em>roles you actually qualify for based on your resume</em>, and drafts ≤300-char recruiter or peer-referral messages.
+              <strong>How WarmHiring works:</strong> Upload your resume (PDF/DOCX) and your contacts from Apple, Google, Outlook, or LinkedIn—or scan curated Industry Packs. WarmHiring queries live company job boards, shows which roles you actually qualify for, and drafts ≤300-char warm outreach notes for you to copy and send yourself.
             </span>
           </span>
         </div>
         <p class="hero-lead">
-          Upload your resume — and either scan <strong>200+ live top employers instantly</strong> (with 1-click LinkedIn 1st-degree lookup on every job) or cross-reference your <strong>LinkedIn, Google, Outlook, or Apple Contacts</strong>.
+          See which live open jobs you actually qualify for—at companies where someone already knows your name. Scan <strong>200+ live top employers</strong> or cross-reference your <strong>Apple, Google, Outlook, or LinkedIn contacts</strong>.
         </p>
         <div class="hero-cta-row">
           <button type="button" class="btn btn-video btn-sm" id="btn-watch-video">
@@ -161,7 +176,7 @@
                   </span>
                 </span>
               </div>
-              <p class="intake-sub">PDF or DOCX (max 5 MB) · Checked for safety &amp; processed in memory</p>
+              <p class="intake-sub">PDF or DOCX (max 5 MB) · Processed in memory · <button type="button" class="text-link inline-video-link" data-open-video="guide-resume">▶ 34s walkthrough</button></p>
             </div>
             <span class="status-tag" id="resume-status-tag">Waiting</span>
           </div>
@@ -176,7 +191,7 @@
 
           <div class="inline-error" id="resume-error" hidden></div>
 
-          <!-- Extracted Profile Preview -->
+          <!-- Extracted Profile Preview (Calmed-Down First-Time View) -->
           <div class="profile-preview" id="profile-preview" hidden>
             <div class="profile-summary-bar">
               <div>
@@ -187,68 +202,83 @@
               <button type="button" class="btn btn-xs btn-ghost" id="btn-replace-resume">Replace</button>
             </div>
 
-            <div class="sub-field">
-              <div class="sub-label-row">
-                <span class="sub-label">Detected skills &amp; resume keywords (click to toggle)</span>
-                <input type="file" id="skills-csv-input" accept=".csv,.txt" hidden />
-                <button type="button" class="text-link skills-csv-btn" id="btn-import-skills-csv" title="Import LinkedIn Skills.csv strictly in your browser">+ Import LinkedIn Skills.csv</button>
-              </div>
-              <div class="chip-list" id="prof-skills"></div>
-            </div>
-
-            <div class="sub-field" id="suggested-skills-wrap" hidden>
-              <span class="sub-label">Suggested skills to add (click + to boost matching)</span>
-              <div class="chip-list" id="suggested-skills-list"></div>
-            </div>
-
-            <div class="sub-field">
-              <span class="sub-label">Job families matched to your resume (optional — leave blank for pure resume matching)</span>
-              <div class="track-picker" id="criteria-tracks"></div>
-            </div>
-
-            <div class="criteria-row">
+            <!-- Everyday Basics Always Visible: City + Work Style -->
+            <div class="step1-basics">
               <label class="mini-field">
                 <span class="sub-label">Target city / metro (optional)</span>
                 <input type="text" id="criteria-locations" class="input" placeholder="e.g. Boston, MA (leave blank for Remote only)" />
               </label>
-              <div class="mini-field">
-                <label class="sub-label" for="criteria-keywords">Extra title keywords (press Enter to add)</label>
-                <div class="keyword-input-row">
-                  <input type="text" id="criteria-keywords" class="input" placeholder="e.g. SaaS, Channel, Fintech" />
-                  <button type="button" class="btn btn-outline btn-sm" id="btn-add-keyword">+ Add</button>
+
+              <div class="work-mode-group">
+                <span class="sub-label">Work style</span>
+                <div class="work-mode-row">
+                  <label class="work-mode-pill">
+                    <input type="checkbox" id="mode-remote" checked />
+                    <span>Remote</span>
+                  </label>
+                  <label class="work-mode-pill">
+                    <input type="checkbox" id="mode-hybrid" checked />
+                    <span>Hybrid</span>
+                  </label>
+                  <label class="work-mode-pill">
+                    <input type="checkbox" id="mode-onsite" />
+                    <span>On-site</span>
+                  </label>
                 </div>
-                <div class="chip-list keyword-chips" id="keyword-chip-list" hidden></div>
               </div>
             </div>
 
-            <div class="work-mode-group">
-              <span class="sub-label">Work style</span>
-              <div class="work-mode-row">
-                <label class="work-mode-pill">
-                  <input type="checkbox" id="mode-remote" checked />
-                  <span>Remote</span>
-                </label>
-                <label class="work-mode-pill">
-                  <input type="checkbox" id="mode-hybrid" checked />
-                  <span>Hybrid</span>
-                </label>
-                <label class="work-mode-pill">
-                  <input type="checkbox" id="mode-onsite" />
-                  <span>On-site</span>
-                </label>
-              </div>
-            </div>
+            <!-- Power-User Customization Tucked Cleanly Behind 1-Click Drawer -->
+            <details class="tune-drawer" id="step1-tune-drawer">
+              <summary class="tune-drawer-summary">
+                <span class="tune-summary-left">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                  <span>Customize skills, job families &amp; keywords</span>
+                </span>
+                <span class="tune-summary-meta" id="step1-tune-summary">Auto-matched</span>
+              </summary>
 
-            <div style="display:flex; flex-wrap:wrap; gap:12px 20px; align-items:center;">
-              <label class="checkbox-row">
-                <input type="checkbox" id="criteria-strict" checked />
-                <span><strong>High precision mode</strong> (fewer, tightly targeted roles matching your persona)</span>
-              </label>
-              <label class="checkbox-row">
-                <input type="checkbox" id="criteria-intl" />
-                <span>Include non-US / international openings</span>
-              </label>
-            </div>
+              <div class="tune-drawer-body">
+                <div class="sub-field">
+                  <div class="sub-label-row">
+                    <span class="sub-label">Detected skills &amp; resume keywords (click to toggle)</span>
+                    <input type="file" id="skills-csv-input" accept=".csv,.txt" hidden />
+                    <button type="button" class="text-link skills-csv-btn" id="btn-import-skills-csv" title="Import LinkedIn Skills.csv strictly in your browser">+ Import LinkedIn Skills.csv</button>
+                  </div>
+                  <div class="chip-list" id="prof-skills"></div>
+                </div>
+
+                <div class="sub-field" id="suggested-skills-wrap" hidden>
+                  <span class="sub-label">Suggested skills to add (click + to boost matching)</span>
+                  <div class="chip-list" id="suggested-skills-list"></div>
+                </div>
+
+                <div class="sub-field">
+                  <span class="sub-label">Job families matched to your resume (optional — leave blank for pure resume matching)</span>
+                  <div class="track-picker" id="criteria-tracks"></div>
+                </div>
+
+                <div class="mini-field">
+                  <label class="sub-label" for="criteria-keywords">Extra title keywords (press Enter to add)</label>
+                  <div class="keyword-input-row">
+                    <input type="text" id="criteria-keywords" class="input" placeholder="e.g. SaaS, Channel, Fintech" />
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-add-keyword">+ Add</button>
+                  </div>
+                  <div class="chip-list keyword-chips" id="keyword-chip-list" hidden></div>
+                </div>
+
+                <div style="display:flex; flex-wrap:wrap; gap:12px 20px; align-items:center;">
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="criteria-strict" checked />
+                    <span><strong>High precision mode</strong> (fewer, tightly targeted roles matching your persona)</span>
+                  </label>
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="criteria-intl" />
+                    <span>Include non-US / international openings</span>
+                  </label>
+                </div>
+              </div>
+            </details>
           </div>
         </div>
 
@@ -285,7 +315,7 @@
 
           <!-- Mode A: Resume-Only Live Industry Packs -->
           <div class="step2-pane" id="pane-packs">
-            <p class="pack-intro"><strong>Curated Employer Directories</strong> — click any industry packs below to select them immediately. Every matched job includes a <strong>1-click button to see your live 1st-degree LinkedIn connections</strong> at that company.</p>
+            <p class="pack-intro"><strong>Curated Employer Directories</strong> — click any industry packs below to select them immediately. Every matched job includes a <strong>1-click LinkedIn 1st-degree lookup</strong>. <button type="button" class="text-link inline-video-link" data-open-video="guide-nocsv">▶ 32s guide</button></p>
             <div class="pack-grid" id="pack-grid"></div>
             <div class="pack-actions">
               <span class="pack-ready-pill" id="pack-ready-status">Select 1+ industry packs above</span>
@@ -298,16 +328,25 @@
           <!-- Mode B: Universal Contacts Upload (LinkedIn / Google / Outlook / Apple VCF) -->
           <div class="step2-pane" id="pane-upload" hidden>
             <div class="dropzone" id="csv-dropzone">
-              <input type="file" id="csv-file-input" accept=".csv,.tsv,.vcf" hidden />
+              <input type="file" id="csv-file-input" accept=".csv,.tsv,.vcf" multiple hidden />
               <div class="dropzone-icon" aria-hidden="true">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
               </div>
-              <p class="dropzone-main">Drop <strong>LinkedIn, Google, Outlook (.csv)</strong> or <strong>Apple (.vcf)</strong> here, or <button type="button" class="text-link" id="btn-browse-csv">browse files</button></p>
-              <p class="dropzone-alt">Never stored, shared, or emailed · or <button type="button" class="text-link" id="btn-toggle-paste-csv">paste CSV rows</button></p>
+              <p class="dropzone-main">Drop <strong>1 or more files</strong> — <strong>Apple (.vcf)</strong>, <strong>Google</strong>, <strong>Outlook</strong>, or <strong>LinkedIn (.csv)</strong> here, or <button type="button" class="text-link" id="btn-browse-csv">browse files</button></p>
+              <p class="dropzone-alt">Upload multiple sources together to merge &amp; deduplicate · Never stored · or <button type="button" class="text-link" id="btn-toggle-paste-csv">paste CSV rows</button></p>
+            </div>
+
+            <div class="export-guides-bar" role="region" aria-label="How to export contacts videos">
+              <span class="export-guides-label">Need help exporting?</span>
+              <button type="button" class="export-guide-pill" data-open-video="export-apple">▶ Apple / iPhone (46s)</button>
+              <button type="button" class="export-guide-pill" data-open-video="export-google">▶ Google / Android (32s)</button>
+              <button type="button" class="export-guide-pill" data-open-video="export-outlook">▶ Outlook (24s)</button>
+              <button type="button" class="export-guide-pill" data-open-video="export-linkedin">▶ LinkedIn (37s)</button>
             </div>
 
             <div class="contacts-help-box">
-              <div><strong>LinkedIn export tip:</strong> In LinkedIn (<em>Settings → Data Privacy → Get a copy of your data</em>), select <strong>"Download larger data archive"</strong> — that's the option that includes <code>Connections.csv</code> and <code>Skills.csv</code>. <em>(Note: As of Dec 20, 2026, new LinkedIn downloads no longer include connections' company or title — use <strong>Resume-Only</strong>, <strong>Quick-Add</strong>, or <strong>Google/Apple Contacts</strong> anytime.)</em></div>
+              <div><strong>Best results — upload people you actually know:</strong> Uploading friends, family, and former colleagues from <strong>Apple iPhone/Mac Contacts (<code>.vcf</code>)</strong>, <strong>Google Contacts</strong>, <strong>Outlook</strong>, or an existing <strong>LinkedIn CSV</strong> unlocks the strongest warm referrals. <button type="button" class="text-link inline-video-link" data-open-video="guide-contacts">▶ Why real contacts win (50s)</button></div>
+              <div><strong>LinkedIn export tip:</strong> In LinkedIn (<em>Settings → Data Privacy → Get a copy of your data</em>), select <strong>"Download larger data archive"</strong> — that's the option that includes <code>Connections.csv</code> and <code>Skills.csv</code>. <em>(Note: As of Dec 20, 2026, new LinkedIn downloads no longer include connections' company or title.)</em></div>
               <div><strong>Google / Outlook / Apple Contacts:</strong> WarmHiring matches contacts using their <strong>Company</strong> field or <strong>corporate work email</strong> (<code>name@company.com</code>). Contacts with only personal emails (Gmail/Yahoo/iCloud) and no Company field can't be auto-matched.</div>
             </div>
 
@@ -362,7 +401,10 @@
 
             <div class="picker-footer">
               <span class="picker-count" id="picker-selected-count">0 companies selected</span>
-              <button type="button" class="btn btn-xs btn-ghost" id="btn-replace-csv">Change source / companies</button>
+              <div class="picker-footer-actions">
+                <button type="button" class="btn btn-xs btn-outline" id="btn-add-more-contacts" title="Merge another Apple, Google, Outlook, or LinkedIn contacts file">+ Add another file</button>
+                <button type="button" class="btn btn-xs btn-ghost" id="btn-replace-csv">Change source</button>
+              </div>
             </div>
           </div>
         </div>
@@ -392,6 +434,20 @@
           <span id="run-scan-label">Upload resume &amp; CSV to run live scan</span>
         </button>
       </div>
+
+      <!-- Slim 2-Video Essentials Bar + Dedicated Video Guides Page Link -->
+      <div class="trust-videos-bar" id="quick-videos-strip" role="region" aria-labelledby="quick-videos-heading">
+        <div class="trust-videos-head">
+          <div>
+            <h2 class="trust-videos-title" id="quick-videos-heading">New here? Start with 2 quick videos</h2>
+            <p class="trust-videos-sub">See how WarmHiring works and how we protect your privacy—or browse all 10 step-by-step guides.</p>
+          </div>
+          <a href="/videos" class="btn btn-outline btn-sm trust-videos-all-btn" data-videos-page-link>
+            <span>Browse all 10 Video Guides →</span>
+          </a>
+        </div>
+        <div class="trust-videos-grid" id="quick-videos-grid"></div>
+      </div>
     </section>
 
     <!-- Live Streaming Scan Progress Panel -->
@@ -419,7 +475,28 @@
     </section>
 
     <!-- Results Dashboard -->
-    <div class="results-dashboard" id="results-dashboard" hidden>
+    <div class="results-dashboard" id="results-dashboard" data-mobile-tab="jobs" hidden>
+      <!-- Mobile-Only Sticky App Tab Bar (Hidden on Desktop > 768px) -->
+      <nav class="mobile-dash-tabs" id="mobile-dash-tabs" role="tablist" aria-label="Dashboard sections">
+        <button type="button" class="mobile-dash-tab active" data-mobile-tab-btn="jobs" role="tab" aria-selected="true">
+          <span>Jobs</span>
+          <span class="mobile-tab-badge" id="mobile-tab-jobs-count">0</span>
+        </button>
+        <button type="button" class="mobile-dash-tab" data-mobile-tab-btn="insights" role="tab" aria-selected="false">
+          <span>Insights</span>
+        </button>
+        <button type="button" class="mobile-dash-tab" data-mobile-tab-btn="contacts" role="tab" aria-selected="false">
+          <span>Contacts</span>
+          <span class="mobile-tab-badge" id="mobile-tab-contacts-count">0</span>
+        </button>
+      </nav>
+
+      <!-- Mobile-Only Compact 1-Line Match Summary (Hidden on Desktop > 768px) -->
+      <div class="mobile-summary-strip" id="mobile-summary-strip">
+        <div class="mobile-summary-metrics" id="mobile-summary-metrics"></div>
+        <button type="button" class="btn btn-xs btn-outline" id="btn-mobile-new-scan">New scan</button>
+      </div>
+
       <!-- Top Resume / New Scan Action Bar -->
       <div class="dash-action-bar" id="dash-action-bar">
         <div class="dash-action-copy">
@@ -435,11 +512,12 @@
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
             <span>Edit inputs / New scan</span>
           </button>
+          <button type="button" class="btn btn-ghost btn-sm inline-video-btn" data-open-video="guide-intros">▶ 35s guide: Warm intros</button>
         </div>
       </div>
 
       <!-- Qualification Funnel Hero -->
-      <section class="dash-section" aria-labelledby="funnel-heading">
+      <section class="dash-section" id="dash-funnel-section" aria-labelledby="funnel-heading">
         <div class="section-head">
           <div class="title-with-info">
             <h2 class="section-title" id="funnel-heading">Criteria-matched vs. Resume-qualified funnel</h2>
@@ -460,7 +538,7 @@
       </section>
 
       <!-- Dual Interactive Analytics Charts -->
-      <section class="dash-section" aria-labelledby="analytics-heading">
+      <section class="dash-section" id="dash-analytics-section" aria-labelledby="analytics-heading">
         <div class="section-head">
           <div class="title-with-info">
             <h2 class="section-title" id="analytics-heading">Qualification breakdown by track &amp; company</h2>
@@ -525,7 +603,15 @@
 
         <!-- Filter Pills + Search -->
         <div class="filter-bar">
-          <div class="filter-row">
+          <div class="mobile-filter-backdrop" id="mobile-filter-backdrop" hidden></div>
+          <div class="filter-row" id="explorer-filter-row">
+            <div class="mobile-filter-head">
+              <strong>Filter results</strong>
+              <div class="mobile-filter-head-actions">
+                <button type="button" class="btn btn-xs btn-ghost" id="btn-mobile-filter-clear">Clear all</button>
+                <button type="button" class="btn btn-xs btn-primary" id="btn-mobile-filter-done">Done</button>
+              </div>
+            </div>
             <div class="filter-group">
               <span class="filter-label">Warm path</span>
               <div class="pill-row" id="warm-path-pills"></div>
@@ -546,6 +632,10 @@
               <input type="search" id="explorer-search" class="input search-input" placeholder="Search job title, company, skill, or contact name... (press /)" />
             </div>
             <div class="search-actions">
+              <button type="button" class="btn btn-outline btn-sm mobile-filter-trigger" id="btn-mobile-filters">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                <span id="mobile-filter-btn-label">Filters</span>
+              </button>
               <select id="explorer-sort" class="select">
                 <option value="fit">Sort: Highest fit score</option>
                 <option value="known">Sort: Personally know first</option>
@@ -580,13 +670,13 @@
         <div class="gated-card">
           <div class="section-head">
             <div class="title-with-info">
-              <h2 class="section-title section-title-sm" id="gated-heading">Companies on Workday / custom portals (manual check)</h2>
+              <h2 class="section-title section-title-sm" id="gated-heading">Companies on custom career portals (manual check)</h2>
               <span class="info-tip">
                 <button type="button" class="info-btn" aria-label="About gated portals" aria-describedby="tip-gated">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
                 </button>
                 <span class="info-popover" id="tip-gated" role="tooltip">
-                  <strong>Why these are separate:</strong> These companies host jobs on Workday, Eightfold, or auth-walled portals without public ATS JSON APIs. Rather than guessing or faking listings, WarmHiring surfaces your 1st-degree contacts alongside direct links to their official career sites.
+                  <strong>Why these are separate:</strong> WarmHiring automatically scans 10 live ATS platforms (including Greenhouse, Ashby, Lever, Workday, SmartRecruiters &amp; Rippling). These remaining companies use custom or login-walled career sites without public JSON feeds—so we list clickable LinkedIn links to your contacts there alongside a direct link to each company's careers board.
                 </span>
               </span>
             </div>
@@ -597,13 +687,16 @@
       </section>
     </div>
 
-    <footer class="site-footer">
+    <footer class="site-footer" role="contentinfo">
       <span>WarmHiring · Built solely to help job seekers get hired through real relationships.</span>
       <span class="footer-links">
+        <a href="/videos" class="text-link" data-videos-page-link>Video Guides</a>
+        <span aria-hidden="true">·</span>
         <button type="button" class="text-link" id="btn-open-privacy-footer">Privacy &amp; Data Promise</button>
         <span aria-hidden="true">·</span>
         <button type="button" class="text-link" id="btn-clear-local-footer">Clear my browser data</button>
       </span>
+      <p class="footer-disclaimer" data-site-disclaimer>Early Beta: WarmHiring is provided as-is for testing and feedback. No personal data is stored or saved on this site. WarmHiring does not guarantee interviews, hiring outcomes, or employment-law compliance—please do not submit sensitive personal information (such as SSNs, IDs, or banking details).</p>
     </footer>
   </main>
 
@@ -614,7 +707,7 @@
       <div class="video-modal-head">
         <div>
           <h3 class="video-modal-title" id="privacy-modal-title">WarmHiring Privacy &amp; Data Promise</h3>
-          <p class="video-modal-sub">Plain English. No legalese. Your LinkedIn network belongs strictly to you.</p>
+          <p class="video-modal-sub">Plain English. No legalese. Your contacts &amp; personal network belong strictly to you.</p>
         </div>
         <button type="button" class="icon-btn" id="btn-close-privacy" aria-label="Close privacy promise">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -628,27 +721,28 @@
           </video>
         </div>
         <div class="privacy-qa">
-          <h4>1. Do you store my resume or my LinkedIn connections?</h4>
-          <p><strong>No.</strong> WarmHiring has <strong>zero database tables</strong> for user resumes or contact lists. Your uploaded files are validated and parsed strictly in temporary server memory (RAM) while your scan runs, and discarded the moment your request finishes.</p>
+          <h4>1. Do you store my resume or any of my contacts (Apple, Google, Outlook, or LinkedIn)?</h4>
+          <p><strong>No.</strong> WarmHiring has <strong>zero database tables</strong> for user resumes or contact lists—whether you upload <strong>Apple iPhone/Mac Contacts (<code>.vcf</code>)</strong>, <strong>Google / Android Contacts</strong>, <strong>Microsoft Outlook</strong>, or <strong>LinkedIn CSVs</strong> (or merge multiple files together). Your uploaded files are validated and parsed strictly in temporary server memory (RAM) while your scan runs, and discarded the moment your request finishes.</p>
         </div>
         <div class="privacy-qa">
           <h4>2. Will WarmHiring ever email, message, or scrape my network?</h4>
-          <p><strong>Never.</strong> We never ask for your LinkedIn password, never access your LinkedIn account, and never send a single message on your behalf. WarmHiring only drafts short outreach notes for you to review, edit, copy, and send yourself.</p>
+          <p><strong>Never.</strong> We never ask for your LinkedIn, Apple, Google, or Outlook passwords, never access your accounts, and never send a single email or message on your behalf. WarmHiring only drafts short outreach notes for you to review, edit, copy, and send yourself.</p>
         </div>
         <div class="privacy-qa">
           <h4>3. Do you sell my data or use it to train AI models?</h4>
-          <p><strong>Never.</strong> WarmHiring exists for one purpose: helping people land their next job through real human referrals. We do not sell, rent, share, or train AI models on your resume or connections.</p>
+          <p><strong>Never.</strong> WarmHiring exists for one purpose: helping people land their next job through real human referrals. We do not sell, rent, share, or train AI models on your resume or contacts.</p>
         </div>
         <div class="privacy-qa">
           <h4>4. What <em>is</em> stored temporarily?</h4>
-          <p>Two strictly non-personal things:<br>
+          <p>Three strictly non-personal things:<br>
             • <strong>Public company job boards (12 hours):</strong> Public job listings (like CrowdStrike's or Salesforce's public careers board) are cached on the server for 12 hours so scans run fast—never your name, resume, or contacts.<br>
-            • <strong>Your profile preferences, checkboxes, notes &amp; scan resume progress (your browser only):</strong> Your parsed resume preferences, <em>"Know personally"</em> checkboxes, outreach statuses (including Passed roles), and completed scan waves are saved strictly inside your own browser (<code>localStorage</code>) on your device—never sent to or stored on our server, and wiped anytime via <em>Clear all my local browser data</em>.
+            • <strong>Your profile preferences, checkboxes, notes &amp; scan resume progress (your browser only):</strong> Your parsed resume preferences, <em>"Know personally"</em> checkboxes, outreach statuses (including Passed roles), and completed scan waves are saved strictly inside your own browser (<code>localStorage</code>) on your device—never sent to or stored on our server, and wiped anytime via <em>Clear all my local browser data</em>.<br>
+            • <strong>Cookie-free aggregate counts (GoatCounter):</strong> Anonymous page views and feature counts (such as how many scans were run) with zero cookies, zero cross-site tracking, and zero personal info.
           </p>
         </div>
         <div class="privacy-qa">
           <h4>5. How are uploaded files protected against malware?</h4>
-          <p>Uploaded files are never saved to disk, never executed, and never shared with anyone else. Every PDF, DOCX, and CSV is checked in memory for valid file signatures and blocked if it contains scripts, macros, or unsafe XML.</p>
+          <p>Uploaded files are never saved to disk, never executed, and never shared with anyone else. Every PDF, DOCX, CSV, and vCard (<code>.vcf</code>) is checked in memory for valid file signatures and blocked if it contains scripts, macros, or unsafe XML.</p>
         </div>
         <div class="privacy-modal-foot">
           <button type="button" class="btn btn-outline btn-sm" id="btn-clear-local-modal">Clear all my local browser data</button>
@@ -658,16 +752,16 @@
     </div>
   </div>
 
-  <!-- Explainer Video Modal -->
+  <!-- Video Guides Playlist Modal -->
   <div class="video-modal" id="video-modal" role="dialog" aria-modal="true" aria-labelledby="video-modal-title" hidden>
     <div class="video-modal-backdrop" id="video-modal-backdrop"></div>
-    <div class="video-modal-dialog">
+    <div class="video-modal-dialog video-library-dialog">
       <div class="video-modal-head">
         <div>
-          <h3 class="video-modal-title" id="video-modal-title">How WarmHiring works (60 seconds)</h3>
-          <p class="video-modal-sub">Stop applying into the void — start with the jobs where someone already knows your name.</p>
+          <h3 class="video-modal-title" id="video-modal-title">WarmHiring Video Guides</h3>
+          <p class="video-modal-sub" id="video-modal-sub">Stop applying into the void — start with the jobs where someone already knows your name.</p>
         </div>
-        <button type="button" class="icon-btn" id="btn-close-video" aria-label="Close video">
+        <button type="button" class="icon-btn" id="btn-close-video" aria-label="Close video guides">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
@@ -677,11 +771,22 @@
           Your browser does not support embedded MP4 playback.
         </video>
       </div>
+      <div class="video-quick-steps" id="video-quick-steps" hidden></div>
+      <div class="video-playlist-bar">
+        <div class="qv-cat-tabs" id="video-modal-tabs" role="tablist" aria-label="Video guide categories">
+          <button type="button" class="qv-cat-tab active" data-modal-cat="getting_started" role="tab" aria-selected="true">Getting Started (6)</button>
+          <button type="button" class="qv-cat-tab" data-modal-cat="export" role="tab" aria-selected="false">Export Contacts (4)</button>
+        </div>
+      </div>
+      <div class="video-playlist" id="video-playlist" role="list" aria-label="Available videos"></div>
     </div>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/app.js?v=19"></script>
+  <script src="/site-config.js?v=33"></script>
+  <script src="/videos-data.js?v=33"></script>
+  <script src="/app.js?v=33"></script>
+  <script data-goatcounter="https://warmhiring.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>

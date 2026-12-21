@@ -22,6 +22,8 @@
     { id: 'pass', label: 'Pass' }
   ];
 
+  const VIDEO_GUIDES = window.WARMHIRING_VIDEOS || [];
+
   const state = {
     tracks: [],
     companyPacks: [],
@@ -39,6 +41,7 @@
     companySearch: '',
     scanResult: null,
     viewMode: 'jobs', // 'jobs' | 'contacts'
+    mobileTab: 'jobs', // 'jobs' | 'insights' | 'contacts'
     fitTab: 'all', // 'all' | 'strong' | 'stretch' | 'low'
     filterTrack: null,
     filterCompany: null,
@@ -50,6 +53,7 @@
     sortBy: 'fit',
     openDrawers: new Set(),
     expandedContactJobs: new Set(),
+    expandedGatedCompanies: new Set(),
     edits: loadJson(STORAGE_EDITS, {}),
     knownContacts: new Set(loadJson(STORAGE_KNOWN, []))
   };
@@ -66,9 +70,16 @@
     navOutreachBadge: document.getElementById('nav-outreach-badge'),
     demoCtaRow: document.getElementById('demo-cta-row'),
     btnLoadDemo: document.getElementById('btn-load-demo'),
+    btnOpenVideoGuidesNav: document.getElementById('btn-open-video-guides-nav'),
+    quickVideosGrid: document.getElementById('quick-videos-grid'),
     btnWatchVideo: document.getElementById('btn-watch-video'),
     videoModal: document.getElementById('video-modal'),
     videoModalBackdrop: document.getElementById('video-modal-backdrop'),
+    videoModalTitle: document.getElementById('video-modal-title'),
+    videoModalSub: document.getElementById('video-modal-sub'),
+    videoQuickSteps: document.getElementById('video-quick-steps'),
+    videoModalTabs: document.getElementById('video-modal-tabs'),
+    videoPlaylist: document.getElementById('video-playlist'),
     btnCloseVideo: document.getElementById('btn-close-video'),
     explainerVideo: document.getElementById('explainer-video'),
     privacyModal: document.getElementById('privacy-modal'),
@@ -107,6 +118,7 @@
     profName: document.getElementById('prof-name'),
     profMeta: document.getElementById('prof-meta'),
     profIndustries: document.getElementById('prof-industries'),
+    step1TuneSummary: document.getElementById('step1-tune-summary'),
     profSkills: document.getElementById('prof-skills'),
     skillsCsvInput: document.getElementById('skills-csv-input'),
     btnImportSkillsCsv: document.getElementById('btn-import-skills-csv'),
@@ -161,6 +173,7 @@
     btnSelectTop25: document.getElementById('btn-select-top25'),
     btnSelectAll: document.getElementById('btn-select-all'),
     btnSelectNone: document.getElementById('btn-select-none'),
+    btnAddMoreContacts: document.getElementById('btn-add-more-contacts'),
     btnReplaceCsv: document.getElementById('btn-replace-csv'),
 
     // Launch & Live Scan
@@ -181,6 +194,17 @@
 
     // Dashboard
     resultsDashboard: document.getElementById('results-dashboard'),
+    mobileDashTabs: document.getElementById('mobile-dash-tabs'),
+    mobileTabJobsCount: document.getElementById('mobile-tab-jobs-count'),
+    mobileTabContactsCount: document.getElementById('mobile-tab-contacts-count'),
+    mobileSummaryMetrics: document.getElementById('mobile-summary-metrics'),
+    btnMobileNewScan: document.getElementById('btn-mobile-new-scan'),
+    explorerFilterRow: document.getElementById('explorer-filter-row'),
+    mobileFilterBackdrop: document.getElementById('mobile-filter-backdrop'),
+    btnMobileFilters: document.getElementById('btn-mobile-filters'),
+    mobileFilterBtnLabel: document.getElementById('mobile-filter-btn-label'),
+    btnMobileFilterDone: document.getElementById('btn-mobile-filter-done'),
+    btnMobileFilterClear: document.getElementById('btn-mobile-filter-clear'),
     funnelCandidateBadge: document.getElementById('funnel-candidate-badge'),
     funnelGrid: document.getElementById('funnel-grid'),
     funnelBarCard: document.getElementById('funnel-bar-card'),
@@ -233,12 +257,57 @@
       .replace(/'/g, '&#39;');
   }
 
+  function safeHttpUrl(raw) {
+    const text = String(raw || '').trim();
+    if (!text) return '';
+    try {
+      const parsed = new URL(text);
+      return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '';
+    } catch {
+      return '';
+    }
+  }
+
+  function contactLinkedInInfo(contact, fallbackCompany = '') {
+    const direct = safeHttpUrl(contact?.linkedinUrl);
+    if (direct) {
+      return { url: direct, isDirect: true };
+    }
+    const query = `${contact?.name || ''} ${contact?.company || fallbackCompany || ''}`.trim();
+    if (!query) return { url: '', isDirect: false };
+    return {
+      url: `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(query)}`,
+      isDirect: false
+    };
+  }
+
+  function companyFirstDegreeUrl(companyName) {
+    const name = String(companyName || '').trim();
+    if (!name) return 'https://www.linkedin.com/mynetwork/invite-connect/connections/';
+    return `https://www.linkedin.com/search/results/people/?network=%5B%22F%22%5D&keywords=${encodeURIComponent(name)}`;
+  }
+
   let toastTimer = null;
   function showToast(msg) {
     els.toast.textContent = msg;
     els.toast.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { els.toast.hidden = true; }, 2500);
+  }
+
+  // Cookie-free, zero-PII anonymous funnel events via GoatCounter
+  function trackEvent(path, title) {
+    try {
+      if (window.goatcounter && typeof window.goatcounter.count === 'function') {
+        window.goatcounter.count({
+          path: `event/${path}`,
+          title: title || path,
+          event: true
+        });
+      }
+    } catch {
+      // Ignore if blocked by adblocker or offline
+    }
   }
 
   async function copyText(str) {
@@ -405,18 +474,31 @@
 
     renderTrackPicker();
     renderCompanyPacks();
+    updateStep1TuneSummary();
     updateRunButton();
+  }
+
+  function updateStep1TuneSummary() {
+    if (!els.step1TuneSummary) return;
+    const sk = state.selectedSkillChips.size;
+    const tr = state.selectedTracks.size;
+    const kw = state.customKeywords.length;
+    const parts = [`${sk} skills`, `${tr} ${tr === 1 ? 'family' : 'families'}`];
+    if (kw > 0) parts.push(`+${kw} kw`);
+    els.step1TuneSummary.textContent = parts.join(' · ');
   }
 
   function renderSkillPicker() {
     if (!state.detectedSkillChips.length) {
       els.profSkills.innerHTML = '<span class="skill-chip">Resume text extracted</span>';
+      updateStep1TuneSummary();
       return;
     }
     els.profSkills.innerHTML = state.detectedSkillChips.map((s) => {
       const on = state.selectedSkillChips.has(s);
       return `<button type="button" class="skill-chip skill-toggle${on ? ' selected' : ''}" data-pick-skill="${esc(s)}" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(s)}</button>`;
     }).join('');
+    updateStep1TuneSummary();
   }
 
   function renderSuggestedSkills() {
@@ -444,6 +526,7 @@
     els.keywordChipList.innerHTML = state.customKeywords.map((kw) => `
       <button type="button" class="keyword-chip" data-remove-keyword="${esc(kw)}" title="Click to remove">${esc(kw)} <span aria-hidden="true">×</span></button>
     `).join('');
+    updateStep1TuneSummary();
   }
 
   function addKeywordFromInput() {
@@ -494,6 +577,7 @@
       renderSkillPicker();
       renderSuggestedSkills();
       saveProfilePrefs();
+      trackEvent('skills-csv-imported', 'LinkedIn Skills CSV Imported');
       showToast(`Imported ${added} new skills from ${file.name} (strictly in your browser)`);
     } catch {
       showToast('Could not read Skills CSV file');
@@ -506,6 +590,7 @@
         ${esc(tr.label)}
       </button>
     `).join('');
+    updateStep1TuneSummary();
   }
 
   async function fetchJsonSafe(url, makeOptions, retries = 1) {
@@ -539,6 +624,7 @@
         return { method: 'POST', body: fd };
       });
       applyResumeProfile(data.profile);
+      trackEvent('resume-uploaded', 'Resume Uploaded');
       showToast(`Parsed ${file.name} (${data.profile.skills.length} skill areas detected)`);
     } catch (err) {
       els.resumeStatusTag.textContent = 'Error';
@@ -669,7 +755,7 @@
     els.csvStatusTag.textContent = 'Tag companies';
     els.strippedContactsList.innerHTML = state.strippedContacts.map((c, idx) => `
       <div class="stripped-row">
-        <div class="stripped-name" title="${esc(c.name)}">${c.linkedinUrl ? `<a href="${esc(c.linkedinUrl)}" target="_blank" rel="noopener noreferrer">${esc(c.name)} ↗</a>` : esc(c.name)}</div>
+        <div class="stripped-name" title="${esc(c.name)}">${safeHttpUrl(c.linkedinUrl) ? `<a href="${esc(safeHttpUrl(c.linkedinUrl))}" target="_blank" rel="noopener noreferrer">${esc(c.name)} ↗</a>` : esc(c.name)}</div>
         <input type="text" class="input input-sm" data-stripped-company="${idx}" placeholder="Company (e.g. CrowdStrike)" />
       </div>
     `).join('');
@@ -732,7 +818,156 @@
     }
   }
 
-  function applyNetworkData(network) {
+  const SOURCE_BADGE_LABELS = {
+    industry_packs: 'Resume-Only Packs',
+    google_csv: 'Google Contacts',
+    outlook_csv: 'Outlook Contacts',
+    apple_vcard: 'Apple Contacts',
+    quick_add: 'Quick-Add List',
+    linkedin_csv: 'LinkedIn CSV'
+  };
+
+  function contactMatchKeys(c, companyKey) {
+    const keys = [];
+    const name = (c.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (name && name.length >= 2) keys.push(`nm::${name}::${companyKey}`);
+    const url = (c.linkedinUrl || '').trim().toLowerCase().replace(/\/+$/, '');
+    if (url) keys.push(`li::${url}`);
+    const email = (c.email || '').trim().toLowerCase();
+    if (email) keys.push(`em::${email}`);
+    if (!keys.length) keys.push(`raw::${Math.random()}`);
+    return keys;
+  }
+
+  function dedupeCompanyContacts(list, companyKey) {
+    const unique = [];
+    const keyToIdx = new Map();
+    for (const c of list || []) {
+      const keys = contactMatchKeys(c, companyKey);
+      let foundIdx = -1;
+      for (const k of keys) {
+        if (keyToIdx.has(k)) {
+          foundIdx = keyToIdx.get(k);
+          break;
+        }
+      }
+      if (foundIdx >= 0) {
+        unique[foundIdx] = mergeTwoContacts(unique[foundIdx], c);
+        for (const k of contactMatchKeys(unique[foundIdx], companyKey)) {
+          keyToIdx.set(k, foundIdx);
+        }
+      } else {
+        const idx = unique.length;
+        unique.push(c);
+        for (const k of keys) keyToIdx.set(k, idx);
+      }
+    }
+    return unique;
+  }
+
+  function mergeTwoContacts(a, b) {
+    const betterRole = (Number(b.warmWeight || 0) > Number(a.warmWeight || 0));
+    const mergedPos = (b.position && (!a.position || a.position === 'Connection' || b.position.length > a.position.length))
+      ? b.position
+      : (a.position || b.position || '');
+    return {
+      ...a,
+      linkedinUrl: a.linkedinUrl || b.linkedinUrl || '',
+      email: a.email || b.email || '',
+      position: mergedPos,
+      contactType: betterRole ? b.contactType : a.contactType,
+      warmWeight: Math.max(Number(a.warmWeight || 0), Number(b.warmWeight || 0)),
+      typeNote: a.typeNote || b.typeNote || ''
+    };
+  }
+
+  function mergeNetworkData(base, incoming) {
+    if (!base) {
+      const fmts = incoming.sourceFormats || (incoming.sourceFormat ? [incoming.sourceFormat] : []);
+      return { ...incoming, sourceFormats: Array.from(new Set(fmts)) };
+    }
+    const baseFmts = base.sourceFormats || (base.sourceFormat ? [base.sourceFormat] : []);
+    const incFmts = incoming.sourceFormats || (incoming.sourceFormat ? [incoming.sourceFormat] : []);
+    const sourceFormats = Array.from(new Set([...baseFmts, ...incFmts]));
+
+    const compMap = new Map();
+    const ingestCompany = (comp) => {
+      const key = comp.companyKey;
+      if (!compMap.has(key)) {
+        compMap.set(key, {
+          ...comp,
+          contacts: [...(comp.contacts || [])]
+        });
+        return;
+      }
+      const cur = compMap.get(key);
+      cur.knownAts = cur.knownAts || comp.knownAts || null;
+      cur.rebrandNote = cur.rebrandNote || comp.rebrandNote || '';
+      cur.isAgency = Boolean(cur.isAgency && comp.isAgency);
+      cur.contacts = [...(cur.contacts || []), ...(comp.contacts || [])];
+    };
+
+    for (const c of base.companies || []) ingestCompany(c);
+    for (const c of incoming.companies || []) ingestCompany(c);
+
+    const companies = [];
+    const allContacts = [];
+    const contactTypeCounts = {};
+
+    for (const comp of compMap.values()) {
+      const contacts = dedupeCompanyContacts(comp.contacts || [], comp.companyKey).sort(
+        (a, b) => Number(b.warmWeight || 0) - Number(a.warmWeight || 0) || (a.name || '').localeCompare(b.name || '')
+      );
+      let rec = 0;
+      let lead = 0;
+      let peer = 0;
+      let warmScore = 0;
+      for (const c of contacts) {
+        const ct = c.contactType || 'peer';
+        contactTypeCounts[ct] = (contactTypeCounts[ct] || 0) + 1;
+        if (ct === 'recruiter') rec++;
+        else if (ct === 'hiring_leader') lead++;
+        else if (ct === 'peer') peer++;
+        warmScore += Number(c.warmWeight || 1);
+        allContacts.push(c);
+      }
+      companies.push({
+        ...comp,
+        contacts,
+        recruiterCount: rec,
+        leaderCount: lead,
+        peerCount: peer,
+        totalContacts: contacts.length,
+        warmScore: warmScore || comp.warmScore || 1
+      });
+    }
+
+    companies.sort((a, b) => {
+      const aLive = a.knownAts ? 1 : 0;
+      const bLive = b.knownAts ? 1 : 0;
+      if (bLive !== aLive) return bLive - aLive;
+      return (b.warmScore || 0) - (a.warmScore || 0) || a.companyName.localeCompare(b.companyName);
+    });
+
+    const employerCompanies = companies.filter((c) => !c.isAgency).length;
+    const agencyCompanies = companies.filter((c) => c.isAgency).length;
+
+    return {
+      sourceFormat: sourceFormats.length > 1 ? 'multi_source' : (sourceFormats[0] || incoming.sourceFormat),
+      sourceFormats,
+      totalContacts: allContacts.length,
+      totalCompanies: companies.length,
+      employerCompanies,
+      agencyCompanies,
+      contactTypeCounts,
+      rebrandNotes: Array.from(new Set([...(base.rebrandNotes || []), ...(incoming.rebrandNotes || [])])),
+      contacts: allContacts,
+      companies
+    };
+  }
+
+  function applyNetworkData(network, preserveExistingKeys = false) {
+    const prevSelected = preserveExistingKeys ? new Set(state.selectedCompanyKeys) : new Set();
     state.network = network;
     const employers = (network.companies || []).filter((c) => !c.isAgency);
     const liveAtsFirst = [...employers].sort((a, b) => {
@@ -741,8 +976,16 @@
       if (bLive !== aLive) return bLive - aLive;
       return b.warmScore - a.warmScore;
     });
-    const defaultCap = employers.length <= 100 ? employers.length : 60;
-    state.selectedCompanyKeys = new Set(liveAtsFirst.slice(0, defaultCap).map((c) => c.companyKey));
+    if (preserveExistingKeys && prevSelected.size > 0) {
+      const mergedKeys = new Set(prevSelected);
+      const newlyAdded = liveAtsFirst.filter((c) => !mergedKeys.has(c.companyKey));
+      const addCap = newlyAdded.length <= 60 ? newlyAdded.length : 40;
+      for (const c of newlyAdded.slice(0, addCap)) mergedKeys.add(c.companyKey);
+      state.selectedCompanyKeys = mergedKeys;
+    } else {
+      const defaultCap = employers.length <= 100 ? employers.length : 60;
+      state.selectedCompanyKeys = new Set(liveAtsFirst.slice(0, defaultCap).map((c) => c.companyKey));
+    }
 
     els.csvError.hidden = true;
     if (els.step2Tabs) els.step2Tabs.hidden = true;
@@ -759,15 +1002,10 @@
     els.csvStatusTag.classList.add('ready');
 
     const tc = network.contactTypeCounts || {};
-    const sourceBadges = {
-      industry_packs: 'Resume-Only Packs',
-      google_csv: 'Google Contacts',
-      outlook_csv: 'Outlook Contacts',
-      apple_vcard: 'Apple vCard',
-      quick_add: 'Quick-Add List',
-      linkedin_csv: 'LinkedIn CSV'
-    };
-    const srcLabel = sourceBadges[network.sourceFormat] || '';
+    const fmts = network.sourceFormats && network.sourceFormats.length
+      ? network.sourceFormats
+      : (network.sourceFormat ? [network.sourceFormat] : []);
+    const srcLabel = fmts.map((f) => SOURCE_BADGE_LABELS[f] || f).filter(Boolean).join(' + ');
     const stats = [];
     if (srcLabel) stats.push(`<span class="net-stat"><strong>${esc(srcLabel)}</strong></span>`);
     if (network.totalContacts > 0) stats.push(`<span class="net-stat"><strong>${network.totalContacts}</strong> contacts</span>`);
@@ -821,25 +1059,72 @@
     els.pickerSelectedCount.textContent = `${state.selectedCompanyKeys.size} of ${state.network.employerCompanies} employers selected${batchNote}`;
   }
 
-  async function uploadCsvFile(file) {
+  let appendNextContactUpload = false;
+
+  async function uploadCsvFiles(fileList, appendMode = false) {
+    const files = Array.from(fileList || []).filter(Boolean);
+    if (!files.length) return;
     els.csvError.hidden = true;
-    els.csvStatusTag.textContent = 'Parsing...';
-    try {
-      const data = await fetchJsonSafe('/api/parse-linkedin', () => {
-        const fd = new FormData();
-        fd.append('file', file);
-        return { method: 'POST', body: fd };
-      });
-      if (data.isStrippedLinkedIn) {
-        renderStrippedContactsTagger(data.unmappedContacts || []);
-        showToast('LinkedIn export had no Company column — tag people you know or use Resume-Only Mode!');
-        return;
+    els.csvStatusTag.textContent = files.length > 1 ? `Parsing ${files.length} files...` : 'Parsing...';
+
+    const shouldMergeExisting = Boolean(appendMode && state.network && state.network.sourceFormat !== 'industry_packs');
+    let combined = shouldMergeExisting ? state.network : null;
+    const prevContacts = combined ? (combined.totalContacts || 0) : 0;
+    const prevEmployers = combined ? (combined.employerCompanies || 0) : 0;
+    let parsedCount = 0;
+    let strippedSkipped = 0;
+    let lastStripped = null;
+    const errors = [];
+
+    for (const file of files) {
+      try {
+        const data = await fetchJsonSafe('/api/parse-linkedin', () => {
+          const fd = new FormData();
+          fd.append('file', file);
+          return { method: 'POST', body: fd };
+        });
+        if (data.isStrippedLinkedIn) {
+          strippedSkipped++;
+          lastStripped = data;
+          continue;
+        }
+        combined = mergeNetworkData(combined, data);
+        parsedCount++;
+        trackEvent(`contacts-uploaded-${data.sourceFormat || 'csv'}`, `Contacts Uploaded (${data.sourceFormat || 'csv'})`);
+      } catch (err) {
+        errors.push(`${file.name}: ${err.message}`);
       }
-      applyNetworkData(data);
-      showToast(`Parsed ${data.totalContacts} contacts across ${data.employerCompanies} employers`);
-    } catch (err) {
+    }
+
+    if (parsedCount === 0 && lastStripped) {
+      renderStrippedContactsTagger(lastStripped.unmappedContacts || []);
+      showToast('LinkedIn export had no Company column — tag people you know or upload Apple/Google/Outlook!');
+      return;
+    }
+
+    if (!combined || parsedCount === 0) {
       els.csvStatusTag.textContent = 'Error';
-      els.csvError.textContent = err.message;
+      els.csvError.textContent = errors.join(' · ') || 'Could not parse any contacts from the selected file(s).';
+      els.csvError.hidden = false;
+      return;
+    }
+
+    applyNetworkData(combined, shouldMergeExisting);
+    if (shouldMergeExisting) {
+      const addedC = Math.max(0, combined.totalContacts - prevContacts);
+      const addedE = Math.max(0, combined.employerCompanies - prevEmployers);
+      trackEvent('contacts-merged-multi', 'Multi-Source Contacts Merged');
+      showToast(`Merged! +${addedC} new contacts (+${addedE} new employers) · ${combined.totalContacts} total`);
+    } else if (parsedCount > 1) {
+      trackEvent('contacts-merged-multi', 'Multi-Source Contacts Merged');
+      const skipNote = strippedSkipped ? ` (${strippedSkipped} stripped LinkedIn skipped)` : '';
+      showToast(`Merged ${parsedCount} files: ${combined.totalContacts} unique contacts across ${combined.employerCompanies} employers${skipNote}`);
+    } else {
+      showToast(`Parsed ${combined.totalContacts} contacts across ${combined.employerCompanies} employers`);
+    }
+
+    if (errors.length) {
+      els.csvError.textContent = `Some files skipped: ${errors.join(' · ')}`;
       els.csvError.hidden = false;
     }
   }
@@ -860,6 +1145,7 @@
         return;
       }
       applyNetworkData(data);
+      trackEvent(`contacts-uploaded-${data.sourceFormat || 'csv'}`, `Contacts Uploaded (${data.sourceFormat || 'csv'})`);
       showToast(`Parsed ${data.totalContacts} contacts across ${data.employerCompanies} employers`);
     } catch (err) {
       els.csvStatusTag.textContent = 'Error';
@@ -983,6 +1269,7 @@
     const merged = mergeBatchResults(saved.completedBatches);
     state.scanResult = merged;
     resetExplorerFilters();
+    setMobileTab('jobs', false);
     if (saved.criteria?.precisionMode === 'strict' && merged.funnel.strongFitRoles > 0) {
       state.fitTab = 'strong';
     }
@@ -1226,6 +1513,8 @@
 
     scanStoppedEarly = false;
     isScanning = true;
+    const scanSrc = resumeData ? 'resume' : (state.network?.sourceFormat || state.step2Tab || 'packs');
+    trackEvent(`scan-started-${scanSrc}`, `Live Scan Started (${scanSrc})`);
     const checkedCompanyKeys = new Set();
     let currentWaveJobs = [];
     let currentWaveSummaries = [];
@@ -1386,6 +1675,7 @@
     const merged = mergeBatchResults(completedBatches);
     state.scanResult = merged;
     resetExplorerFilters();
+    setMobileTab('jobs', false);
     if (els.criteriaStrict && els.criteriaStrict.checked && merged.funnel.strongFitRoles > 0) {
       state.fitTab = 'strong';
     }
@@ -1396,6 +1686,7 @@
     els.navOutreachBadge.hidden = false;
     renderDashboard();
     renderResumeBanner();
+    trackEvent(scanStoppedEarly ? 'scan-stopped-early' : 'scan-completed', scanStoppedEarly ? 'Scan Stopped Early' : 'Scan Completed');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     showToast(
       scanStoppedEarly
@@ -1416,6 +1707,7 @@
   }
 
   async function runDemoScan() {
+    trackEvent('demo-scan', 'Sample Demo Scan Clicked');
     els.btnLoadDemo.disabled = true;
     try {
       const res = await fetch('/api/demo-inputs');
@@ -1468,9 +1760,41 @@
     updateNavContacted();
   }
 
+  function getScanContactedCounts() {
+    if (!state.scanResult) {
+      return { jobCount: 0, contactCount: 0, total: 0 };
+    }
+    const isContacted = (id) => {
+      const st = getStatus(id);
+      return st === 'sent' || st === 'replied';
+    };
+    const jobCount = (state.scanResult.jobs || []).filter((j) => isContacted(j.id)).length;
+    const contactCount = (state.scanResult.contacts || []).filter((c) => isContacted(c.id)).length;
+    return { jobCount, contactCount, total: jobCount + contactCount };
+  }
+
+  function isContactedFilterActive() {
+    return (
+      state.filterStatuses.size === 2 &&
+      state.filterStatuses.has('sent') &&
+      state.filterStatuses.has('replied')
+    );
+  }
+
   function updateNavContacted() {
-    const count = Object.values(state.edits).filter((e) => e.status === 'sent' || e.status === 'replied').length;
-    els.navOutreachBadge.textContent = `${count} contacted`;
+    if (!els.navOutreachBadge) return;
+    const { total } = getScanContactedCounts();
+    const active = isContactedFilterActive();
+    els.navOutreachBadge.textContent = active ? `✓ ${total} contacted` : `${total} contacted`;
+    els.navOutreachBadge.classList.toggle('is-active', active);
+    els.navOutreachBadge.setAttribute('aria-pressed', String(active));
+    if (active) {
+      els.navOutreachBadge.title = 'Filtering to your Sent & Replied outreach — click again to show all matches';
+    } else if (total > 0) {
+      els.navOutreachBadge.title = `${total} marked Sent or Replied in this scan — click to filter straight to them`;
+    } else {
+      els.navOutreachBadge.title = 'Outreach tracker: 0 marked Sent or Replied in this scan (click "Copy + Mark Sent" on any draft to track it)';
+    }
   }
 
   function renderDashboardActionBar() {
@@ -1494,10 +1818,84 @@
     }
   }
 
+  function isMobileViewport() {
+    return window.matchMedia('(max-width: 768px)').matches;
+  }
+
+  function setMobileTab(tab, shouldScroll = true) {
+    const next = ['jobs', 'insights', 'contacts'].includes(tab) ? tab : 'jobs';
+    state.mobileTab = next;
+    if (els.resultsDashboard) {
+      els.resultsDashboard.dataset.mobileTab = next;
+    }
+    if (els.mobileDashTabs) {
+      els.mobileDashTabs.querySelectorAll('[data-mobile-tab-btn]').forEach((btn) => {
+        const active = btn.dataset.mobileTabBtn === next;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', String(active));
+      });
+    }
+    if (next === 'jobs') state.viewMode = 'jobs';
+    else if (next === 'contacts') state.viewMode = 'contacts';
+    closeMobileFilters();
+    if (state.scanResult) {
+      renderExplorerControls();
+      renderExplorerContent();
+    }
+    if (shouldScroll) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  function openMobileFilters() {
+    if (!els.explorerFilterRow) return;
+    els.explorerFilterRow.classList.add('is-mobile-open');
+    if (els.mobileFilterBackdrop) els.mobileFilterBackdrop.hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeMobileFilters() {
+    if (!els.explorerFilterRow) return;
+    els.explorerFilterRow.classList.remove('is-mobile-open');
+    if (els.mobileFilterBackdrop) els.mobileFilterBackdrop.hidden = true;
+    document.body.style.overflow = '';
+  }
+
+  function renderMobileChrome() {
+    if (!state.scanResult) return;
+    const f = state.scanResult.funnel;
+    if (els.mobileTabJobsCount) {
+      els.mobileTabJobsCount.textContent = f.criteriaMatchedRoles;
+    }
+    if (els.mobileTabContactsCount) {
+      els.mobileTabContactsCount.textContent = (state.scanResult.contacts || []).length;
+    }
+    if (els.mobileSummaryMetrics) {
+      els.mobileSummaryMetrics.innerHTML =
+        `<span class="ms-strong">${f.strongFitRoles} Strong</span>` +
+        `<span>·</span>` +
+        `<span class="ms-stretch">${f.stretchFitRoles} Stretch</span>` +
+        `<span>·</span>` +
+        `<span class="ms-rate">${f.qualificationRatePct}% match</span>`;
+    }
+    const activeCount =
+      state.filterWarmPaths.size +
+      state.filterLocations.size +
+      state.filterStatuses.size +
+      (state.hidePassed ? 1 : 0);
+    if (els.btnMobileFilters) {
+      els.btnMobileFilters.classList.toggle('has-active', activeCount > 0);
+    }
+    if (els.mobileFilterBtnLabel) {
+      els.mobileFilterBtnLabel.textContent = activeCount > 0 ? `Filters · ${activeCount}` : 'Filters';
+    }
+  }
+
   // Dashboard Rendering
   function renderDashboard() {
     if (!state.scanResult) return;
     renderDashboardActionBar();
+    renderMobileChrome();
     updateNavContacted();
     renderFunnel();
     renderCharts();
@@ -1699,6 +2097,7 @@
     if (state.filterCompany) chips.push(`<button type="button" class="active-chip" data-clear-company>Company: ${esc(state.filterCompany)} ×</button>`);
     els.activeChips.innerHTML = chips.join('');
     els.activeChips.hidden = chips.length === 0;
+    renderMobileChrome();
   }
 
   function getFilteredJobs() {
@@ -1762,6 +2161,11 @@
       if (!jobs.length) {
         els.jobsList.hidden = true;
         els.explorerEmpty.hidden = false;
+        const emptyTitle = els.explorerEmpty.querySelector('.empty-title');
+        const emptySub = els.explorerEmpty.querySelector('.empty-sub');
+        if (emptyTitle) emptyTitle.textContent = 'No roles match your current filters.';
+        if (emptySub) emptySub.textContent = 'Try clearing a filter pill or broadening your search query.';
+        if (els.btnEmptyReset) els.btnEmptyReset.hidden = false;
         return;
       }
       els.explorerEmpty.hidden = true;
@@ -1782,11 +2186,15 @@
         const contactsHtml = visibleContacts.map((c) => {
           const cKey = contactKey(c);
           const known = isKnownContact(c);
+          const liInfo = contactLinkedInInfo(c, j.companyName);
+          const liTitle = liInfo.isDirect
+            ? `Open ${c.name}'s LinkedIn profile`
+            : `Find ${c.name} (${c.company || j.companyName}) on LinkedIn`;
           return `
             <div class="contact-mini${known ? ' is-known' : ''}">
               <div style="min-width:0; flex:1;">
-                ${c.linkedinUrl
-                  ? `<a class="contact-mini-name" href="${esc(c.linkedinUrl)}" target="_blank" rel="noopener noreferrer">${esc(c.name)}</a>`
+                ${liInfo.url
+                  ? `<a class="contact-mini-name contact-mini-link" href="${esc(liInfo.url)}" target="_blank" rel="noopener noreferrer" title="${esc(liTitle)}">${esc(c.name)} ↗</a>`
                   : `<div class="contact-mini-name">${esc(c.name)}</div>`}
                 <div class="contact-mini-pos">${esc(c.position)}</div>
                 <label class="know-check-label${known ? ' checked' : ''}" title="Mark if you personally know this contact and they would vouch for you">
@@ -1799,7 +2207,7 @@
           `;
         }).join('');
 
-        const liFirstDegUrl = `https://www.linkedin.com/search/results/people/?network=%5B%22F%22%5D&keywords=${encodeURIComponent(j.companyName)}`;
+        const liFirstDegUrl = companyFirstDegreeUrl(j.companyName);
         const warmPathInnerHtml = sortedContacts.length > 0
           ? `
               <div class="warm-path-head">
@@ -1836,7 +2244,9 @@
                   ${knownHere.length ? `<span class="known-pill-badge">★ Personally know (${knownHere.length})</span>` : ''}
                   ${j.scoredBy === 'gemini-2.5-flash' ? '<span class="meta-badge remote">Gemini AI</span>' : ''}
                 </div>
-                <a class="job-title-link" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer">${esc(j.title)} ↗</a>
+                ${safeHttpUrl(j.url)
+                  ? `<a class="job-title-link" href="${esc(safeHttpUrl(j.url))}" target="_blank" rel="noopener noreferrer">${esc(j.title)} ↗</a>`
+                  : `<span class="job-title-link">${esc(j.title)}</span>`}
                 <div class="job-meta-row">
                   <span class="meta-badge ${locCls}">${esc(j.location)}</span>
                   <span class="meta-badge">${esc(j.trackLabel)}</span>
@@ -1924,6 +2334,18 @@
       if (!contacts.length) {
         els.contactsList.hidden = true;
         els.explorerEmpty.hidden = false;
+        const totalContacts = (state.scanResult.contacts || []).length;
+        const emptyTitle = els.explorerEmpty.querySelector('.empty-title');
+        const emptySub = els.explorerEmpty.querySelector('.empty-sub');
+        if (totalContacts === 0) {
+          if (emptyTitle) emptyTitle.textContent = 'No Contacts CSV uploaded for this scan.';
+          if (emptySub) emptySub.textContent = 'Switch to Jobs and tap "See my 1st-degree" on any role — or start a new scan with your LinkedIn/Google/Apple contacts.';
+          if (els.btnEmptyReset) els.btnEmptyReset.hidden = true;
+        } else {
+          if (emptyTitle) emptyTitle.textContent = 'No contacts match your current filters.';
+          if (emptySub) emptySub.textContent = 'Try clearing a filter pill or broadening your search query.';
+          if (els.btnEmptyReset) els.btnEmptyReset.hidden = false;
+        }
         return;
       }
       els.explorerEmpty.hidden = true;
@@ -1934,10 +2356,17 @@
         const directText = getDraft(c.id, 'directDraft', c.directDraft);
         const cKey = contactKey(c);
         const known = isKnownContact(c);
+        const liInfo = contactLinkedInInfo(c, c.company);
+        const liFirstDegUrl = companyFirstDegreeUrl(c.company);
+        const liTitle = liInfo.isDirect
+          ? `Open ${c.name}'s LinkedIn profile`
+          : `Find ${c.name} at ${c.company} on LinkedIn`;
         const rolesHtml = (c.matchedRoles || []).length
           ? (c.matchedRoles || []).slice(0, 4).map((r) => `
               <div class="contact-role-item">
-                <a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" style="font-weight:600;">${esc(r.title)} ↗</a>
+                ${safeHttpUrl(r.url)
+                  ? `<a href="${esc(safeHttpUrl(r.url))}" target="_blank" rel="noopener noreferrer" style="font-weight:600;">${esc(r.title)} ↗</a>`
+                  : `<span style="font-weight:600;">${esc(r.title)}</span>`}
                 <span class="fit-pill ${esc(r.fitTier)}">${r.fitScore}%</span>
               </div>
             `).join('')
@@ -1947,15 +2376,18 @@
           <article class="contact-card">
             <div class="contact-card-head">
               <div>
-                ${c.linkedinUrl
-                  ? `<a class="contact-mini-name" style="font-size:15px;" href="${esc(c.linkedinUrl)}" target="_blank" rel="noopener noreferrer">${esc(c.name)} ↗</a>`
+                ${liInfo.url
+                  ? `<a class="contact-mini-name contact-mini-link" style="font-size:15px;" href="${esc(liInfo.url)}" target="_blank" rel="noopener noreferrer" title="${esc(liTitle)}">${esc(c.name)} ↗</a>`
                   : `<div class="contact-mini-name" style="font-size:15px;">${esc(c.name)}</div>`}
                 <div style="font-size:13px; font-weight:600; margin-top:2px;">${esc(c.company)}</div>
                 <div class="contact-mini-pos">${esc(c.position)}</div>
-                <label class="know-check-label${known ? ' checked' : ''}" style="margin-top:6px;">
-                  <input type="checkbox" data-know-contact="${esc(cKey)}" ${known ? 'checked' : ''} />
-                  <span>${known ? '★ Know personally' : 'Know personally'}</span>
-                </label>
+                <div class="contact-card-links">
+                  <label class="know-check-label${known ? ' checked' : ''}">
+                    <input type="checkbox" data-know-contact="${esc(cKey)}" ${known ? 'checked' : ''} />
+                    <span>${known ? '★ Know personally' : 'Know personally'}</span>
+                  </label>
+                  <a class="li-verify-link" href="${esc(liFirstDegUrl)}" target="_blank" rel="noopener noreferrer">Verify 1st-degree at ${esc(c.company)} on LinkedIn ↗</a>
+                </div>
               </div>
               <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
                 <span class="ctype-badge ctype-${esc(c.contactType)}">${esc(CTYPE_LABELS[c.contactType] || 'Contact')}</span>
@@ -1979,6 +2411,9 @@
               <div class="draft-foot">
                 <button type="button" class="btn btn-xs btn-outline" data-copy-key="${esc(c.id)}:directDraft">Copy</button>
                 <button type="button" class="btn btn-xs btn-primary" data-copy-sent="${esc(c.id)}:directDraft">Copy + Mark Sent</button>
+                ${liInfo.url
+                  ? `<a class="btn btn-xs btn-outline contact-li-open-btn" href="${esc(liInfo.url)}" target="_blank" rel="noopener noreferrer">${liInfo.isDirect ? 'Open LinkedIn ↗' : `Find ${c.firstName ? `${esc(c.firstName)} ` : ''}on LinkedIn ↗`}</a>`
+                  : ''}
               </div>
             </div>
           </article>
@@ -1996,15 +2431,44 @@
     els.gatedSection.hidden = false;
     els.gatedCount.textContent = `${gated.length} ${gated.length === 1 ? 'company' : 'companies'}`;
     els.gatedGrid.innerHTML = gated.map((g) => {
-      const names = (g.contacts || []).slice(0, 2).map((c) => c.name).join(', ');
-      const extra = (g.contacts || []).length > 2 ? ` +${g.contacts.length - 2}` : '';
+      const gKey = g.companyKey || g.companyName || '';
+      const expanded = state.expandedGatedCompanies.has(gKey);
+      const sortedContacts = [...(g.contacts || [])].sort(
+        (a, b) => (isKnownContact(b) ? 1 : 0) - (isKnownContact(a) ? 1 : 0) || (b.warmWeight || 0) - (a.warmWeight || 0)
+      );
+      const visible = expanded ? sortedContacts : sortedContacts.slice(0, 2);
+      const hiddenCount = sortedContacts.length - visible.length;
+
+      const contactsLinksHtml = visible.map((c) => {
+        const liInfo = contactLinkedInInfo(c, g.companyName);
+        const label = isKnownContact(c) ? `★ ${esc(c.name)}` : esc(c.name);
+        if (!liInfo.url) return `<span>${label}</span>`;
+        const title = liInfo.isDirect
+          ? `Open ${c.name}'s LinkedIn profile`
+          : `Find ${c.name} (${g.companyName}) on LinkedIn`;
+        return `<a class="gated-contact-link" href="${esc(liInfo.url)}" target="_blank" rel="noopener noreferrer" title="${esc(title)}">${label} ↗</a>`;
+      }).join(', ');
+
+      let toggleBtnHtml = '';
+      if (hiddenCount > 0) {
+        toggleBtnHtml = ` <button type="button" class="gated-more-btn" data-expand-gated="${esc(gKey)}">+${hiddenCount} more</button>`;
+      } else if (expanded && sortedContacts.length > 2) {
+        toggleBtnHtml = ` <button type="button" class="gated-more-btn" data-expand-gated="${esc(gKey)}">Show fewer</button>`;
+      }
+
+      const contactsLine = sortedContacts.length
+        ? `Contacts: ${contactsLinksHtml}${toggleBtnHtml}`
+        : `<a class="gated-contact-link" href="${esc(companyFirstDegreeUrl(g.companyName))}" target="_blank" rel="noopener noreferrer">See 1st-degree on LinkedIn ↗</a>`;
+
       return `
-        <div class="gated-item">
-          <div style="min-width:0;">
+        <div class="gated-item${expanded ? ' is-expanded' : ''}">
+          <div style="min-width:0; flex:1;">
             <div class="gated-name">${esc(g.companyName)}</div>
-            <div class="gated-contacts">Contacts: ${esc(names + extra)}</div>
+            <div class="gated-contacts">${contactsLine}</div>
           </div>
-          <a class="btn btn-xs btn-outline" href="${esc(g.boardUrl)}" target="_blank" rel="noopener noreferrer">Open board ↗</a>
+          ${safeHttpUrl(g.boardUrl)
+            ? `<a class="btn btn-xs btn-outline" href="${esc(safeHttpUrl(g.boardUrl))}" target="_blank" rel="noopener noreferrer">Open board ↗</a>`
+            : ''}
         </div>
       `;
     }).join('');
@@ -2066,6 +2530,7 @@
       ].map(csvCell).join(','));
     }
     downloadFile('warmhiring-qualified-jobs.csv', lines.join('\n'), 'text/csv;charset=utf-8');
+    trackEvent('export-csv', 'Exported Qualified Jobs CSV');
     showToast(`Exported ${jobs.length} roles to CSV`);
   }
 
@@ -2075,7 +2540,7 @@
     showToast('Exported full scan report JSON');
   }
 
-  function wireDropzone(zoneEl, inputEl, onFile) {
+  function wireDropzone(zoneEl, inputEl, onFiles, opts = {}) {
     ['dragenter', 'dragover'].forEach((evt) => {
       zoneEl.addEventListener(evt, (e) => { e.preventDefault(); zoneEl.classList.add('dragover'); });
     });
@@ -2083,12 +2548,17 @@
       zoneEl.addEventListener(evt, (e) => { e.preventDefault(); zoneEl.classList.remove('dragover'); });
     });
     zoneEl.addEventListener('drop', (e) => {
-      const f = e.dataTransfer?.files?.[0];
-      if (f) onFile(f);
+      const fl = e.dataTransfer?.files;
+      if (!fl || !fl.length) return;
+      if (opts.multiple) onFiles(fl);
+      else onFiles(fl[0]);
     });
     inputEl.addEventListener('change', (e) => {
-      const f = e.target.files?.[0];
-      if (f) onFile(f);
+      const fl = e.target.files;
+      if (fl && fl.length) {
+        if (opts.multiple) onFiles(fl);
+        else onFiles(fl[0]);
+      }
       inputEl.value = '';
     });
   }
@@ -2310,8 +2780,26 @@
         }
       });
     }
-    wireDropzone(els.csvDropzone, els.csvFileInput, uploadCsvFile);
-    els.btnBrowseCsv.addEventListener('click', () => els.csvFileInput.click());
+    wireDropzone(
+      els.csvDropzone,
+      els.csvFileInput,
+      (files) => {
+        const shouldAppend = appendNextContactUpload;
+        appendNextContactUpload = false;
+        uploadCsvFiles(files, shouldAppend);
+      },
+      { multiple: true }
+    );
+    els.btnBrowseCsv.addEventListener('click', () => {
+      appendNextContactUpload = false;
+      els.csvFileInput.click();
+    });
+    if (els.btnAddMoreContacts) {
+      els.btnAddMoreContacts.addEventListener('click', () => {
+        appendNextContactUpload = true;
+        els.csvFileInput.click();
+      });
+    }
     els.btnTogglePasteCsv.addEventListener('click', () => { els.csvPasteBox.hidden = !els.csvPasteBox.hidden; });
     els.btnParsePastedCsv.addEventListener('click', parsePastedCsv);
     els.btnReplaceCsv.addEventListener('click', () => {
@@ -2375,6 +2863,32 @@
       updateRunButton();
     });
 
+    // Mobile Dashboard Tabs & Filter Sheet
+    if (els.mobileDashTabs) {
+      els.mobileDashTabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-mobile-tab-btn]');
+        if (!btn) return;
+        setMobileTab(btn.dataset.mobileTabBtn, true);
+      });
+    }
+    if (els.btnMobileNewScan) {
+      els.btnMobileNewScan.addEventListener('click', () => {
+        els.setupWorkspace.hidden = false;
+        renderResumeBanner();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
+    if (els.btnMobileFilters) els.btnMobileFilters.addEventListener('click', openMobileFilters);
+    if (els.btnMobileFilterDone) els.btnMobileFilterDone.addEventListener('click', closeMobileFilters);
+    if (els.mobileFilterBackdrop) els.mobileFilterBackdrop.addEventListener('click', closeMobileFilters);
+    if (els.btnMobileFilterClear) {
+      els.btnMobileFilterClear.addEventListener('click', () => {
+        resetExplorerFilters();
+        renderDashboard();
+        closeMobileFilters();
+      });
+    }
+
     // Dashboard interactions
     els.funnelGrid.addEventListener('click', (e) => {
       const card = e.target.closest('[data-funnel-action]');
@@ -2388,7 +2902,11 @@
         state.filterWarmPaths.add('recruiter');
       }
       renderDashboard();
-      document.getElementById('explorer-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (isMobileViewport()) {
+        setMobileTab('jobs', true);
+      } else {
+        document.getElementById('explorer-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     });
 
     els.trackChartList.addEventListener('click', (e) => {
@@ -2397,6 +2915,10 @@
       const label = btn.dataset.chartTrack;
       state.filterTrack = state.filterTrack === label ? null : label;
       renderDashboard();
+      if (isMobileViewport() && state.filterTrack) {
+        setMobileTab('jobs', true);
+        showToast(`Filtered jobs to ${state.filterTrack}`);
+      }
     });
 
     els.companyChartList.addEventListener('click', (e) => {
@@ -2405,10 +2927,24 @@
       const name = btn.dataset.chartCompany;
       state.filterCompany = state.filterCompany === name ? null : name;
       renderDashboard();
+      if (isMobileViewport() && state.filterCompany) {
+        setMobileTab('jobs', true);
+        showToast(`Filtered jobs to ${state.filterCompany}`);
+      }
     });
 
-    els.btnModeJobs.addEventListener('click', () => { state.viewMode = 'jobs'; renderDashboard(); });
-    els.btnModeContacts.addEventListener('click', () => { state.viewMode = 'contacts'; renderDashboard(); });
+    els.btnModeJobs.addEventListener('click', () => {
+      state.viewMode = 'jobs';
+      state.mobileTab = 'jobs';
+      if (els.resultsDashboard) els.resultsDashboard.dataset.mobileTab = 'jobs';
+      renderDashboard();
+    });
+    els.btnModeContacts.addEventListener('click', () => {
+      state.viewMode = 'contacts';
+      state.mobileTab = 'contacts';
+      if (els.resultsDashboard) els.resultsDashboard.dataset.mobileTab = 'contacts';
+      renderDashboard();
+    });
 
     els.fitTabs.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-fit-tab]');
@@ -2468,6 +3004,42 @@
     els.btnClearExplorer.addEventListener('click', () => { resetExplorerFilters(); renderDashboard(); });
     els.btnEmptyReset.addEventListener('click', () => { resetExplorerFilters(); renderDashboard(); });
 
+    if (els.navOutreachBadge) {
+      els.navOutreachBadge.addEventListener('click', () => {
+        if (!state.scanResult) return;
+        // Ensure results view is visible if user had toggled Setup open
+        if (els.resultsDashboard.hidden) {
+          els.setupWorkspace.hidden = true;
+          els.resultsDashboard.hidden = false;
+          els.btnToggleSetup.querySelector('span').textContent = 'New scan / Edit';
+        }
+        if (isContactedFilterActive()) {
+          state.filterStatuses.clear();
+          renderDashboard();
+          showToast('Showing all matched roles');
+          return;
+        }
+        const { jobCount, contactCount, total } = getScanContactedCounts();
+        if (total === 0) {
+          showToast('0 contacted in this scan — click "Copy + Mark Sent" on any outreach draft (or set status to Sent) to track your intros!');
+          return;
+        }
+        state.fitTab = 'all';
+        state.filterStatuses = new Set(['sent', 'replied']);
+        if (jobCount === 0 && contactCount > 0) {
+          state.viewMode = 'contacts';
+          setMobileTab('contacts', false);
+        } else {
+          state.viewMode = 'jobs';
+          setMobileTab('jobs', false);
+        }
+        renderDashboard();
+        const expEl = document.getElementById('explorer-section');
+        if (expEl) expEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        showToast(`Filtering to ${total} contacted — click "${total} contacted" again to show all`);
+      });
+    }
+
     // Explorer delegation (drawer toggle, expand contacts, copy, copy+sent, draft edit, know-personally, status change)
     const exp = document.getElementById('explorer-section');
     exp.addEventListener('click', async (e) => {
@@ -2510,12 +3082,19 @@
         return;
       }
 
+      const liBtn = e.target.closest('.li-lookup-btn, .li-verify-link, .contact-li-open-btn');
+      if (liBtn) {
+        trackEvent('linkedin-1st-deg-clicked', 'LinkedIn 1st-Degree Lookup Clicked');
+        return;
+      }
+
       const copyBtn = e.target.closest('[data-copy-key]');
       if (copyBtn) {
         const keySpec = copyBtn.dataset.copyKey;
         const ta = exp.querySelector(`[data-draft-edit="${CSS.escape(keySpec)}"]`);
         if (ta) {
           await copyText(ta.value);
+          trackEvent('outreach-copied', 'Outreach Draft Copied');
           copyBtn.classList.add('btn-copied');
           copyBtn.textContent = '✓ Copied';
           setTimeout(() => { copyBtn.classList.remove('btn-copied'); copyBtn.textContent = 'Copy'; }, 1600);
@@ -2530,10 +3109,27 @@
         const ta = exp.querySelector(`[data-draft-edit="${CSS.escape(keySpec)}"]`);
         if (ta) await copyText(ta.value);
         saveEdit(itemId, { status: 'sent' });
+        trackEvent('outreach-copied-sent', 'Outreach Draft Copied + Marked Sent');
         renderExplorerContent();
         showToast('Copied outreach draft & marked Sent');
       }
     });
+
+    if (els.gatedGrid) {
+      els.gatedGrid.addEventListener('click', (e) => {
+        const moreBtn = e.target.closest('[data-expand-gated]');
+        if (moreBtn) {
+          const gKey = moreBtn.dataset.expandGated;
+          if (state.expandedGatedCompanies.has(gKey)) state.expandedGatedCompanies.delete(gKey);
+          else state.expandedGatedCompanies.add(gKey);
+          renderGatedPortals();
+          return;
+        }
+        if (e.target.closest('.gated-contact-link')) {
+          trackEvent('linkedin-1st-deg-clicked', 'LinkedIn 1st-Degree Lookup Clicked');
+        }
+      });
+    }
 
     exp.addEventListener('input', (e) => {
       const ta = e.target.closest('[data-draft-edit]');
@@ -2568,11 +3164,96 @@
       if (state.filterStatuses.size > 0 || state.hidePassed) renderExplorerContent();
     });
 
-    function openVideoModal() {
+    let activeVideoId = VIDEO_GUIDES[0]?.id || 'overview';
+    let modalVideoCat = 'getting_started';
+
+    function hasActiveSessionWork() {
+      return Boolean(
+        isScanning ||
+        state.profile ||
+        state.network ||
+        state.scanResult ||
+        state.selectedPackIds.size > 0
+      );
+    }
+
+    function renderMiniTrustVideoCard(v) {
+      return `
+        <button type="button" class="trust-video-mini" data-open-video="${esc(v.id)}">
+          <span class="tvm-thumb">
+            <img src="${esc(v.poster)}" alt="" loading="lazy" />
+            <span class="tvm-play" aria-hidden="true">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            </span>
+            <span class="tvm-dur">${esc(v.duration)}</span>
+          </span>
+          <span class="tvm-copy">
+            <span class="tvm-title">${esc(v.title)}</span>
+            <span class="tvm-sub">${esc(v.sub)}</span>
+          </span>
+        </button>
+      `;
+    }
+
+    function renderVideoGuidesUI() {
+      if (els.videoModalTabs) {
+        els.videoModalTabs.querySelectorAll('[data-modal-cat]').forEach((btn) => {
+          const active = btn.dataset.modalCat === modalVideoCat;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-selected', String(active));
+        });
+      }
+      if (els.quickVideosGrid) {
+        const essentials = VIDEO_GUIDES.filter((v) => v.id === 'overview' || v.id === 'privacy');
+        els.quickVideosGrid.innerHTML = essentials.map(renderMiniTrustVideoCard).join('');
+      }
+      if (els.videoPlaylist) {
+        const modalItems = VIDEO_GUIDES.filter((v) => v.category === modalVideoCat);
+        els.videoPlaylist.innerHTML = modalItems.map((v) => `
+          <button type="button" class="playlist-item${v.id === activeVideoId ? ' active' : ''}" data-select-video="${esc(v.id)}" role="listitem">
+            <div>
+              <div class="playlist-item-title">${esc(v.title)}</div>
+              <div class="playlist-item-sub">${esc(v.kicker)}</div>
+            </div>
+            <span class="playlist-dur">${esc(v.duration)}</span>
+          </button>
+        `).join('');
+      }
+    }
+
+    function selectVideoGuide(videoId, autoPlay = true) {
+      const v = VIDEO_GUIDES.find((item) => item.id === videoId) || VIDEO_GUIDES[0];
+      if (!v) return;
+      activeVideoId = v.id;
+      modalVideoCat = v.category || 'getting_started';
+      if (els.videoModalTitle) els.videoModalTitle.textContent = v.title;
+      if (els.videoModalSub) els.videoModalSub.textContent = v.sub;
+      if (els.videoQuickSteps) {
+        if (v.steps && v.steps.length) {
+          els.videoQuickSteps.innerHTML =
+            '<strong>Quick checklist:</strong>' +
+            v.steps.map((st) => `<span class="video-quick-step-item">${esc(st)}</span>`).join('');
+          els.videoQuickSteps.hidden = false;
+        } else {
+          els.videoQuickSteps.hidden = true;
+          els.videoQuickSteps.innerHTML = '';
+        }
+      }
+      if (els.explainerVideo) {
+        els.explainerVideo.pause();
+        els.explainerVideo.poster = v.poster;
+        els.explainerVideo.src = v.src;
+        els.explainerVideo.load();
+        if (autoPlay) els.explainerVideo.play().catch(() => {});
+      }
+      trackEvent(v.eventName || `video-${v.id}`, `Video Opened: ${v.title}`);
+      renderVideoGuidesUI();
+    }
+
+    function openVideoModal(videoId = VIDEO_GUIDES[0]?.id || 'overview') {
       if (!els.videoModal || !els.explainerVideo) return;
       els.videoModal.hidden = false;
-      els.explainerVideo.currentTime = 0;
-      els.explainerVideo.play().catch(() => {});
+      selectVideoGuide(videoId, true);
     }
 
     function closeVideoModal() {
@@ -2581,12 +3262,43 @@
       els.videoModal.hidden = true;
     }
 
-    if (els.btnWatchVideo) els.btnWatchVideo.addEventListener('click', openVideoModal);
+    renderVideoGuidesUI();
+    if (els.btnWatchVideo) els.btnWatchVideo.addEventListener('click', () => openVideoModal('overview'));
+    document.addEventListener('click', (e) => {
+      const videosLink = e.target.closest('[data-videos-page-link]');
+      if (videosLink && hasActiveSessionWork()) {
+        e.preventDefault();
+        window.open(videosLink.href || '/videos', '_blank', 'noopener');
+        showToast('Opened Video Guides in a new tab so your live scan stays safe');
+        return;
+      }
+    });
+    if (els.videoModalTabs) {
+      els.videoModalTabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-modal-cat]');
+        if (!btn) return;
+        modalVideoCat = btn.dataset.modalCat;
+        renderVideoGuidesUI();
+      });
+    }
+    document.addEventListener('click', (e) => {
+      const trigger = e.target.closest('[data-open-video]');
+      if (!trigger) return;
+      e.preventDefault();
+      openVideoModal(trigger.dataset.openVideo);
+    });
+    if (els.videoPlaylist) {
+      els.videoPlaylist.addEventListener('click', (e) => {
+        const item = e.target.closest('[data-select-video]');
+        if (item) selectVideoGuide(item.dataset.selectVideo, true);
+      });
+    }
     if (els.btnCloseVideo) els.btnCloseVideo.addEventListener('click', closeVideoModal);
     if (els.videoModalBackdrop) els.videoModalBackdrop.addEventListener('click', closeVideoModal);
 
     function openPrivacyModal(autoPlay = false) {
       if (!els.privacyModal) return;
+      trackEvent(autoPlay ? 'video-privacy' : 'privacy-modal-opened', autoPlay ? 'Privacy Video Opened' : 'Privacy Promise Modal Opened');
       els.privacyModal.hidden = false;
       if (autoPlay && els.privacyVideo) {
         els.privacyVideo.currentTime = 0;
@@ -2627,6 +3339,7 @@
       if (e.key === 'Escape') {
         closeVideoModal();
         closePrivacyModal();
+        closeMobileFilters();
         els.exportDropdown.classList.remove('open');
         document.querySelectorAll('.info-tip.is-open').forEach((el) => el.classList.remove('is-open'));
       } else if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) && !els.resultsDashboard.hidden) {
